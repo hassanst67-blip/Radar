@@ -15,6 +15,7 @@ module.exports = async (req, res) => {
       status: r.status, type: r.headers.get('content-type'), length: body.length,
       apiHints: uniq([...body.matchAll(/["'(](\/?api\/[\w\-\/.?=&]+|https?:\/\/[^"'\s)]*(?:api|json)[^"'\s)]*)/gi)].map(m => m[1])),
       scripts: uniq([...body.matchAll(/<script[^>]+src="([^"]+)"/g)].map(m => m[1])),
+      inlineCalls: uniq([...body.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].flatMap(m => [...m[1].matchAll(/[^\n]{0,120}(?:\$\.ajax|\$\.get|\$\.post|getJSON|fetch\(|axios|XMLHttpRequest|url\s*:|ajax\s*:|\.load\()[^\n]{0,160}/g)].map(x => x[0].trim()))).slice(0, 12),
       nextData: (body.match(/__NEXT_DATA__[^>]*>([\s\S]{0,1500})/) || [])[1] || null,
       text: body.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 900),
     };

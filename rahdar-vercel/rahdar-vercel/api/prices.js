@@ -67,7 +67,8 @@ module.exports = async (req, res) => {
   ['sekeb', 'sekee'].forEach(k => {
     if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: ons ? +(ons / GRAM * COIN_PURE_G).toFixed(2) : null, ret30: raw[k].ret30, ret7: raw[k].ret7 };
   });
-  ['gerami', 'futures'].forEach(k => { if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: null, ret30: raw[k].ret30, ret7: raw[k].ret7 }; });
+  const PURE = { gerami: 0.9, futures: 4.3318 * 0.75 }; // گرمی: ۱ گرم عیار ۹۰۰ (فرض)، آبشده: مثقال ۴٫۳۳۱۸ گرم عیار ۷۵۰
+  ['gerami', 'futures'].forEach(k => { if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: ons ? +(ons / GRAM * PURE[k]).toFixed(2) : null, ret30: raw[k].ret30, ret7: raw[k].ret7 }; });
   if (ons) out.ons = ons;
   out.usd = out.items.usd || null;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');

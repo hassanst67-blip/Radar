@@ -121,7 +121,7 @@ const kind=t=>t=='usd'?'usd':t=='gold'?'gold':t=='fixed'?'fixed':t.startsWith('f
 const NEED={usd:['f','v','r7','r30'],gold:['p','g','r7','r30','f','v'],stock:['p','g','r7','r30','f','v'],nav:['p','g','r7','r30','f','v'],fixed:['y','f','v']};
 const mk=(n,t,x={})=>Object.assign({n,t,p:0,g:0,r7:null,r30:null,f:0,v:0,y:0},x);
 let assets=[
- mk('دلار','usd',{k:'usd',v:300}),mk('طلای ۱۸ عیار (گرم)','gold',{k:'gold18',v:500}),mk('سکه بهار آزادی','gold',{k:'sekeb',v:900}),mk('سکه امامی','gold',{k:'sekee',v:900}),mk('سکه گرمی','gold',{k:'gerami',v:200}),mk('طلای آبشده','gold',{k:'futures',v:200}),
+ mk('دلار','usd',{k:'usd',v:300}),mk('طلای ۱۸ عیار (گرم)','gold',{k:'gold18',v:500}),mk('سکه بهار آزادی','gold',{k:'sekeb',v:900}),mk('سکه امامی','gold',{k:'sekee',v:900}),mk('سکه گرمی','gold',{k:'gerami',v:200}),mk('طلای آبشده (مثقال)','gold',{k:'futures',v:200}),
  mk('صندوق','fixed',{y:41.7,v:300}),mk('صندوق','fundEq'),mk('صندوق','fundMix'),
  mk('سهام','stockPharma'),mk('سهام','stockAuto'),mk('سهام','stockParts')
 ];
