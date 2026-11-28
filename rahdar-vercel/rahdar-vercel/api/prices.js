@@ -1,7 +1,7 @@
 // دریافت قیمت‌ها از tgju و تبدیل به JSON ساده. ریال -> تومان
 const UA = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
 const BASE = 'https://www.tgju.org/profile/';
-const PAGES = { usd: 'price_dollar_rl', gold18: 'geram18', sekeb: 'sekeb', sekee: 'sekee', ons: 'ons' };
+const PAGES = { usd: 'price_dollar_rl', gold18: 'geram18', sekeb: 'sekeb', sekee: 'sekee', ons: 'ons', gerami: 'gerami', futures: 'gold_futures' };
 const GRAM = 31.1035, COIN_PURE_G = 7.3197; // 8.133 گرم × عیار ۹۰۰
 
 const num = s => Number(String(s).replace(/[,٬\s]/g, ''));
@@ -51,13 +51,13 @@ function parseProfile(html) {
 }
 
 module.exports = async (req, res) => {
-  const out = { items: {}, errors: {}, ret30Source: {}, fetchedAt: new Date().toISOString() };
+  const out = { items: {}, errors: {}, warnings: {}, ret30Source: {}, fetchedAt: new Date().toISOString() };
   const raw = {};
   await Promise.all(Object.entries(PAGES).map(async ([k, slug]) => {
     try {
       raw[k] = parseProfile(await get(BASE + slug));
       if (!raw[k].price) throw new Error('قیمت پیدا نشد (ساختار صفحه عوض شده؟)');
-    } catch (e) { out.errors[k] = String(e.message || e); }
+    } catch (e) { (k === 'gerami' || k === 'futures' ? out.warnings : out.errors)[k] = String(e.message || e); }
   }));
   Object.keys(raw).forEach(k => { out.ret30Source[k] = raw[k].src; });
   const toman = v => Math.round(v / 10);
@@ -67,6 +67,7 @@ module.exports = async (req, res) => {
   ['sekeb', 'sekee'].forEach(k => {
     if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: ons ? +(ons / GRAM * COIN_PURE_G).toFixed(2) : null, ret30: raw[k].ret30, ret7: raw[k].ret7 };
   });
+  ['gerami', 'futures'].forEach(k => { if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: null, ret30: raw[k].ret30, ret7: raw[k].ret7 }; });
   if (ons) out.ons = ons;
   out.usd = out.items.usd || null;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');

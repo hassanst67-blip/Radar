@@ -121,7 +121,7 @@ const kind=t=>t=='usd'?'usd':t=='gold'?'gold':t=='fixed'?'fixed':t.startsWith('f
 const NEED={usd:['f','v','r7','r30'],gold:['p','g','r7','r30','f','v'],stock:['p','g','r7','r30','f','v'],nav:['p','g','r7','r30','f','v'],fixed:['y','f','v']};
 const mk=(n,t,x={})=>Object.assign({n,t,p:0,g:0,r7:null,r30:null,f:0,v:0,y:0},x);
 let assets=[
- mk('دلار','usd',{k:'usd',v:300}),mk('طلای ۱۸ عیار (گرم)','gold',{k:'gold18',v:500}),mk('سکه بهار آزادی','gold',{k:'sekeb',v:900}),mk('سکه امامی','gold',{k:'sekee',v:900}),
+ mk('دلار','usd',{k:'usd',v:300}),mk('طلای ۱۸ عیار (گرم)','gold',{k:'gold18',v:500}),mk('سکه بهار آزادی','gold',{k:'sekeb',v:900}),mk('سکه امامی','gold',{k:'sekee',v:900}),mk('سکه گرمی','gold',{k:'gerami',v:200}),mk('طلای آبشده','gold',{k:'futures',v:200}),
  mk('صندوق','fixed',{y:41.7,v:300}),mk('صندوق','fundEq'),mk('صندوق','fundMix'),
  mk('سهام','stockPharma'),mk('سهام','stockAuto'),mk('سهام','stockParts')
 ];
@@ -218,12 +218,17 @@ function applyLive(d){
  if(d.usd){$('usd').value=d.usd.price;if(d.usd.ret30!=null)$('ur30').value=d.usd.ret30;if(d.usd.ret7!=null)$('ur7').value=d.usd.ret7}
  assets.forEach(a=>{const s=a.k&&d.items&&d.items[a.k];if(!s)return;if(s.price)a.p=s.price;if(s.intrinsicUsd)a.g=s.intrinsicUsd;if(s.ret30!=null)a.r30=s.ret30;if(s.ret7!=null)a.r7=s.ret7});
  rows();calc();save()}
-async function live(){
+async function live(retry){
  $('status').textContent='در حال دریافت…';
- try{const r=await fetch('/api/prices');const d=await r.json();applyLive(d);
+ try{const r=await fetch('/api/prices',{cache:'no-store'});
+  if(!r.ok)throw new Error('کد '+r.status);
+  const t=await r.text();let d;try{d=JSON.parse(t)}catch(e){throw new Error('پاسخ سرور JSON نیست')}
+  applyLive(d);
   const bad=Object.keys(d.errors||{});
   $('status').textContent=bad.length?('خطا در: '+bad.join('، ')):('به‌روز شد '+new Date(d.fetchedAt).toLocaleTimeString('fa-IR'))}
- catch(e){$('status').textContent='دریافت خودکار ممکن نشد؛ دستی وارد کنید'}}
+ catch(e){
+  $('status').textContent='دریافت خودکار ناموفق ('+e.message+')؛ آخرین مقادیر ذخیره‌شده نمایش داده می‌شود';
+  if(!retry)setTimeout(()=>live(true),4000)}}
 
 document.addEventListener('input',e=>{const t=e.target;
  if(t.dataset.i!==undefined){const a=assets[+t.dataset.i],k=t.dataset.k;
