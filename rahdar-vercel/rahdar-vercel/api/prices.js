@@ -44,7 +44,10 @@ function parseProfile(html) {
       if (newest - old.d >= 20) { ret30 = +((price / old.close - 1) * 100).toFixed(2); src = 'archive'; }
     }
   }
-  return { price, ret30, src };
+  let ret7 = null;
+  const w = text.match(/نسبت به هفته گذشته[\s\S]{0,500}?(افزایش|کاهش)\s*([\d.]+)\s*درصد/);
+  if (w) ret7 = (w[1] === 'کاهش' ? -1 : 1) * parseFloat(w[2]);
+  return { price, ret30, ret7, src };
 }
 
 module.exports = async (req, res) => {
@@ -59,10 +62,10 @@ module.exports = async (req, res) => {
   Object.keys(raw).forEach(k => { out.ret30Source[k] = raw[k].src; });
   const toman = v => Math.round(v / 10);
   const ons = raw.ons && raw.ons.price;
-  if (raw.usd) out.items.usd = { price: toman(raw.usd.price), intrinsicUsd: 1, ret30: raw.usd.ret30 };
-  if (raw.gold18) out.items.gold18 = { price: toman(raw.gold18.price), intrinsicUsd: ons ? +(ons / GRAM * 0.75).toFixed(2) : null, ret30: raw.gold18.ret30 };
+  if (raw.usd) out.items.usd = { price: toman(raw.usd.price), intrinsicUsd: 1, ret30: raw.usd.ret30, ret7: raw.usd.ret7 };
+  if (raw.gold18) out.items.gold18 = { price: toman(raw.gold18.price), intrinsicUsd: ons ? +(ons / GRAM * 0.75).toFixed(2) : null, ret30: raw.gold18.ret30, ret7: raw.gold18.ret7 };
   ['sekeb', 'sekee'].forEach(k => {
-    if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: ons ? +(ons / GRAM * COIN_PURE_G).toFixed(2) : null, ret30: raw[k].ret30 };
+    if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: ons ? +(ons / GRAM * COIN_PURE_G).toFixed(2) : null, ret30: raw[k].ret30, ret7: raw[k].ret7 };
   });
   if (ons) out.ons = ons;
   out.usd = out.items.usd || null;
