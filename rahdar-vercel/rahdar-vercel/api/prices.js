@@ -16,18 +16,39 @@ async function get(url) {
   } finally { clearTimeout(t); }
 }
 
+const dayNum = d => { const [y, m, dd] = d.split('/').map(Number); return y * 365 + (m <= 6 ? (m - 1) * 31 : 186 + (m - 7) * 30) + dd; };
+
 function parseProfile(html) {
-  let m = html.match(/data-col="info\.last_trade\.PDrCotVal"[^>]*>\s*([\d,]+(?:\.\d+)?)/)
-       || html.match(/نرخ فعلی[^\d]{0,80}([\d,]{3,}(?:\.\d+)?)/);
+  let m = html.match(/data-col="info\.last_trade\.PDrCotVal"[^>]*>\s*([\d,]+(?:\.\d+)?)/);
+  const text = html.replace(/<script[\s\S]*?<\/script>/g, ' ').replace(/<style[\s\S]*?<\/style>/g, ' ')
+    .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ');
+  if (!m) m = text.match(/نرخ فعلی[^\d]{0,80}([\d,]{3,}(?:\.\d+)?)/);
   const price = m ? num(m[1]) : null;
-  let ret30 = null;
-  const t = html.match(/نسبت به ماه گذشته[\s\S]{0,400}?(افزایش|کاهش)\s*([\d.]+)\s*درصد/);
-  if (t) ret30 = (t[1] === 'کاهش' ? -1 : 1) * parseFloat(t[2]);
-  return { price, ret30 };
+
+  let ret30 = null, src = null;
+  // ۱) جمله‌ی «نسبت به ماه گذشته ... افزایش/کاهش X درصد»
+  let t = text.match(/نسبت به ماه گذشته[\s\S]{0,500}?(افزایش|کاهش)\s*([\d.]+)\s*درصد/);
+  if (t) { ret30 = (t[1] === 'کاهش' ? -1 : 1) * parseFloat(t[2]); src = 'sentence'; }
+  // ۲) جدول عملکرد: «یک ماه  مقدار  درصد%»
+  if (ret30 == null) {
+    t = text.match(/یک ماه\s+(-?[\d,]+(?:\.\d+)?)\s+(-?[\d.]+)\s*%/);
+    if (t) { const sign = t[1].startsWith('-') || t[2].startsWith('-') ? -1 : 1; ret30 = sign * Math.abs(parseFloat(t[2])); src = 'performance'; }
+  }
+  // ۳) آرشیو قیمت‌ها: بسته‌شدن قدیمی‌ترین ردیف (حدود ۳۰ روز قبل) نسبت به قیمت فعلی
+  if (ret30 == null && price) {
+    const rows = [...text.matchAll(/(14\d\d\/\d\d\/\d\d)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)\s+([\d,]+)/g)]
+      .map(r => ({ d: dayNum(r[1]), close: num(r[5]) })).filter(r => r.close > 0);
+    if (rows.length > 5) {
+      const newest = Math.max(...rows.map(r => r.d));
+      const old = rows.reduce((a, r) => (Math.abs(newest - r.d - 30) < Math.abs(newest - a.d - 30) ? r : a));
+      if (newest - old.d >= 20) { ret30 = +((price / old.close - 1) * 100).toFixed(2); src = 'archive'; }
+    }
+  }
+  return { price, ret30, src };
 }
 
 module.exports = async (req, res) => {
-  const out = { items: {}, errors: {}, fetchedAt: new Date().toISOString() };
+  const out = { items: {}, errors: {}, ret30Source: {}, fetchedAt: new Date().toISOString() };
   const raw = {};
   await Promise.all(Object.entries(PAGES).map(async ([k, slug]) => {
     try {
@@ -35,6 +56,7 @@ module.exports = async (req, res) => {
       if (!raw[k].price) throw new Error('قیمت پیدا نشد (ساختار صفحه عوض شده؟)');
     } catch (e) { out.errors[k] = String(e.message || e); }
   }));
+  Object.keys(raw).forEach(k => { out.ret30Source[k] = raw[k].src; });
   const toman = v => Math.round(v / 10);
   const ons = raw.ons && raw.ons.price;
   if (raw.usd) out.items.usd = { price: toman(raw.usd.price), intrinsicUsd: 1, ret30: raw.usd.ret30 };
