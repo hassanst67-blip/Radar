@@ -27,11 +27,13 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid 
 .small{font-size:13px;color:var(--mute)}
 .pos{color:var(--rust)}.neg{color:var(--teal)}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;min-width:900px;width:100%;font-size:13px}
+table{border-collapse:collapse;min-width:1180px;width:100%;font-size:13px}
 th{font-weight:600;color:var(--mute);text-align:right;padding:4px 6px;white-space:nowrap}
 td{padding:4px 4px}
 button{font:inherit;font-size:14px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:4px;padding:5px 12px;cursor:pointer}
 button.main{background:var(--teal);color:#fff;border-color:var(--teal)}
+td:nth-child(1) input{min-width:210px;font-weight:600}td:nth-child(2) select{min-width:150px}td:nth-child(n+3) input{min-width:96px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}.chip{border:1px solid var(--line);border-radius:4px;padding:4px 10px;display:flex;flex-direction:column;line-height:1.5;min-width:150px}.chip small{font-size:11px;color:var(--mute)}.chip b{font-size:17px}
 .del{padding:3px 8px;color:var(--rust)}
 .cards{display:grid;gap:12px}
 .card{display:grid;grid-template-columns:200px 1fr 160px;gap:16px;align-items:center;border:1px solid var(--line);border-radius:6px;padding:12px 14px;background:var(--field)}
@@ -148,18 +150,21 @@ function calc(){
   if(a.t=='usd'){bub=bd;sv=-cl(bd/0.3)}
   else if(a.t=='fixed'){sv=cl(((a.y/100)-annual)/0.5);}
   else{bub=a.p/(a.g*fair)-1;sv=-cl(bub/0.3)}
+  let bubM=null;if(a.t=='gold'||a.t=='stock')bubM=a.p/(a.g*usd)-1;
   let rel=null;
   if(a.t=='gold'||a.t=='stock'){rel=(1+a.r/100)/(1+ur)-1;sg=mode=='catch'?-cl(rel/0.15):cl(rel/0.15)}
   const fr=a.v>0?a.f/(a.v*5):0;sf=cl(fr/0.3);
   const total=(sv*w[0]+sg*w[1]+sf*w[2])/ws;
   let v=total>=0.35?['خرید','v-buy']:total>=0.1?['خرید پله‌ای','v-step']:total>-0.15?['صبر / نگه‌دار','v-hold']:['پرهیز از خرید','v-avoid'];
-  return {a,bub,rel,sv,sg,sf,total,v,fr};
+  return {a,bub,bubM,rel,sv,sg,sf,total,v,fr};
  }).sort((x,y)=>y.total-x.total);
  $('cards').innerHTML=out.map(o=>{
   const bar=(lab,s,val)=>`<div class="bar"><span>${lab}</span><span class="track"><b></b><i style="background:${s>=0?'var(--teal)':'var(--rust)'};${s>=0?'right:50%;width:'+(s*50)+'%':'right:'+(50+s*50)+'%;width:'+(-s*50)+'%'}"></i></span><span>${val}</span></div>`;
-  const facts=[o.bub!=null?'حباب نسبت به دلار ذاتی: '+pct(o.bub):'',o.rel!=null?'رشد نسبت به دلار: '+pct(o.rel):'',o.a.t=='fixed'?'بازده سالانه '+fa(o.a.y)+'٪ در برابر رشد سالانه دلار ذاتی '+pct(annual):'','جریان پول: '+pct(o.fr)+' از ارزش معاملات'].filter(Boolean).join(' | ');
+  const facts=[o.rel!=null?'رشد نسبت به دلار: '+pct(o.rel):'',o.a.t=='fixed'?'بازده سالانه '+fa(o.a.y)+'٪ در برابر رشد سالانه دلار ذاتی '+pct(annual):'','جریان پول: '+pct(o.fr)+' از ارزش معاملات'].filter(Boolean).join(' | ');
+  const sp=x=>(x>0?'+':'')+pct(x),chip=(l,x)=>`<span class="chip"><small>${l}</small><b class="${x>0?'pos':'neg'}">${sp(x)}</b></span>`;
+  const chips=o.a.t=='usd'?chip('حباب دلار نسبت به دلار ذاتی',o.bub):(o.bubM!=null?chip('حباب نسبت به دلار بازار',o.bubM)+chip('حباب نسبت به دلار ذاتی',o.bub):'');
   return `<div class="card"><div><div class="name">${o.a.n}</div><div class="small">${TYPES[o.a.t]}</div></div>
-  <div><div class="bars">${bar('ارزان‌بودن (حباب)',o.sv,fa(o.sv,2))}${bar('رشد نسبی',o.sg,fa(o.sg,2))}${bar('ورود پول',o.sf,fa(o.sf,2))}</div><div class="facts">${facts}</div></div>
+  <div>${chips?'<div class="chips">'+chips+'</div>':''}<div class="bars">${bar('ارزان‌بودن (حباب)',o.sv,fa(o.sv,2))}${bar('رشد نسبی',o.sg,fa(o.sg,2))}${bar('ورود پول',o.sf,fa(o.sf,2))}</div><div class="facts">${facts}</div></div>
   <div><div class="verdict ${o.v[1]}">${o.v[0]}</div><div class="small" style="text-align:center;margin-top:4px">امتیاز کل ${fa(o.total,2)}</div></div></div>`}).join('');
 }
 document.addEventListener('input',e=>{
