@@ -1,35 +1,40 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="fa" dir="rtl" data-p="saf">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><script>try{document.documentElement.dataset.p=localStorage.getItem("rahdar_pal")||"saf"}catch(e){}</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>رادار فرصت سرمایه‌گذاری</title>
-<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="theme-color" content="#4a2275"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="رادار">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="theme-color" content="#f2a900"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="رادار">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap">
 <style>
-:root{--bg:#fbf6ee;--panel:#fff;--ink:#2a1b3d;--mute:#6f6280;--line:#eadfce;--pu:#5b2a86;--pu2:#3b1a5e;--sf:#f2a900;--sf2:#ffc83d;--red:#c62839;--grn:#1e8a57;--gold:#a8740a;--field:#fff;--soft:#f6efe3;color-scheme:light;box-sizing:border-box}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#150e1d;--panel:#211630;--ink:#f3ecfa;--mute:#a99bbd;--line:#34274a;--pu:#b88cf2;--pu2:#2a1745;--sf:#ffc83d;--sf2:#ffd96b;--red:#ff7b8a;--grn:#4fd49a;--gold:#ffc83d;--field:#2a1d3d;--soft:#2a1d3d;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#150e1d;--panel:#211630;--ink:#f3ecfa;--mute:#a99bbd;--line:#34274a;--pu:#b88cf2;--pu2:#2a1745;--sf:#ffc83d;--sf2:#ffd96b;--red:#ff7b8a;--grn:#4fd49a;--gold:#ffc83d;--field:#2a1d3d;--soft:#2a1d3d;color-scheme:dark}
+
+:root,:root[data-p="saf"]{--bg:#fff7e6;--panel:#fff;--ink:#2d1b3d;--mute:#7a6a85;--line:#f1e0b9;--pu:#6a2fa3;--sf:#e69b00;--red:#c62839;--grn:#1e8a57;--gold:#a8740a;--field:#fffdf8;--soft:#fdf1d4;--hd1:#f2a900;--hd2:#ffd04a;--hdt:#2d1b3d;--hr1:#f2a900;--hr2:#ffd04a;--hrt:#2d1b3d;--st1:rgba(106,47,163,.22);--st2:rgba(255,255,255,.55);--btn:#6a2fa3;--stat:rgba(45,27,61,.10);--stripe:repeating-linear-gradient(90deg,#6a2fa3 0 22px,#fff 22px 26px,#c62839 26px 48px,#fff 48px 52px);color-scheme:light;box-sizing:border-box}
+:root[data-p="pur"]{--bg:#fbf6ee;--panel:#fff;--ink:#2a1b3d;--mute:#6f6280;--line:#eadfce;--pu:#5b2a86;--sf:#f2a900;--field:#fff;--soft:#f6efe3;--hd1:#3b1a5e;--hd2:#5b2a86;--hdt:#fff;--hr1:#3b1a5e;--hr2:#7a3fae;--hrt:#fff;--st1:rgba(255,200,61,.16);--st2:rgba(255,255,255,.1);--btn:#5b2a86;--stat:rgba(255,255,255,.14);--stripe:repeating-linear-gradient(90deg,#f2a900 0 22px,#fff 22px 26px,#c62839 26px 48px,#ffc83d 48px 52px)}
+:root[data-p="wht"]{--bg:#f6f4ef;--panel:#fff;--ink:#26212e;--mute:#7b7585;--line:#e8e3d8;--pu:#6a2fa3;--sf:#e69b00;--field:#fff;--soft:#f3efe4;--hd1:#fff;--hd2:#fff;--hdt:#26212e;--hr1:#fff1c7;--hr2:#ffe08a;--hrt:#26212e;--st1:rgba(230,155,0,.25);--st2:rgba(255,255,255,.7);--btn:#6a2fa3;--stat:rgba(38,33,46,.08);--stripe:repeating-linear-gradient(90deg,#f2a900 0 22px,#fff 22px 26px,#ffd04a 26px 48px,#fff 48px 52px)}
+:root[data-p="crm"]{--bg:#fbf1ee;--panel:#fff;--ink:#35161d;--mute:#85666d;--line:#efd9d3;--pu:#8a1f3d;--sf:#f2a900;--field:#fff;--soft:#f8e7e2;--hd1:#6e1830;--hd2:#a8283f;--hdt:#fff;--hr1:#6e1830;--hr2:#c62839;--hrt:#fff;--st1:rgba(255,200,61,.2);--st2:rgba(255,255,255,.12);--btn:#8a1f3d;--stat:rgba(255,255,255,.15);--stripe:repeating-linear-gradient(90deg,#ffc83d 0 22px,#fff 22px 26px,#f2a900 26px 48px,#fff 48px 52px)}
+:root[data-p="drk"]{--bg:#14111a;--panel:#1f1a2a;--ink:#f3ecfa;--mute:#a99bbd;--line:#33294a;--pu:#c9a3ff;--sf:#ffc83d;--red:#ff7b8a;--grn:#4fd49a;--gold:#ffc83d;--field:#2a2238;--soft:#2a2238;--hd1:#241a3a;--hd2:#3a2160;--hdt:#fff;--hr1:#2a1745;--hr2:#4a2275;--hrt:#fff;--st1:rgba(255,200,61,.14);--st2:rgba(255,255,255,.08);--btn:#8b4fd0;--stat:rgba(255,255,255,.12);--stripe:repeating-linear-gradient(90deg,#ffc83d 0 22px,#14111a 22px 26px,#c62839 26px 48px,#14111a 48px 52px);color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:Vazirmatn,Tahoma,sans-serif;line-height:1.8;padding-bottom:calc(76px + env(safe-area-inset-bottom,0px))}
-.hd{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,#3b1a5e,#5b2a86);color:#fff;padding-top:env(safe-area-inset-top,0px)}
+.hd{position:sticky;top:0;z-index:10;background:linear-gradient(135deg,var(--hd1),var(--hd2));color:var(--hdt);padding-top:env(safe-area-inset-top,0px)}
 .hdin{max-width:760px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between}
 .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:20px}
-.brand svg{width:26px;height:26px}
-.stripe{height:4px;background:repeating-linear-gradient(90deg,#f2a900 0 22px,#fff 22px 26px,#c62839 26px 48px,#ffc83d 48px 52px)}
-.ic{background:rgba(255,255,255,.15);border:0;color:#fff;border-radius:50%;width:38px;height:38px;font-size:20px;cursor:pointer}
+.brand svg{width:26px;height:26px}.brand .a{stroke:currentColor;opacity:.55}.brand .b{stroke:currentColor}.brand .c{stroke:var(--red)}
+.pal{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}.pal button{border:2px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:13px;border-radius:12px;padding:6px 10px;cursor:pointer;display:flex;align-items:center;gap:8px}.pal button.on{border-color:var(--sf);font-weight:800}.pal i{width:26px;height:26px;border-radius:50%;border:1px solid var(--line)}
+table.ft{min-width:0;width:100%}table.ft td,table.ft th{padding:5px 6px;border-top:1px dashed var(--line)}table.ft th{border-top:0}
+.stripe{height:5px;background:var(--stripe)}
+.ic{background:var(--stat);border:0;color:inherit;border-radius:50%;width:38px;height:38px;font-size:20px;cursor:pointer}
 main{max-width:760px;margin:0 auto;padding:14px 14px 20px}
 .tab{display:none}.tab.on{display:block}
 h2{font-size:17px;font-weight:800;margin:18px 0 10px}
 .small{font-size:12.5px;color:var(--mute)}
-.hero{position:relative;overflow:hidden;border-radius:14px;padding:16px;color:#fff;background:linear-gradient(135deg,#3b1a5e,#5b2a86 70%,#7a3fae)}
-.hero::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 46px,rgba(255,200,61,.16) 46px 50px,transparent 50px 96px,rgba(255,255,255,.1) 96px 98px)}
+.hero{position:relative;overflow:hidden;border-radius:14px;padding:16px;color:var(--hrt);background:linear-gradient(135deg,var(--hr1),var(--hr2))}
+.hero::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 46px,var(--st1) 46px 50px,transparent 50px 96px,var(--st2) 96px 98px)}
 .hero>*{position:relative}
-.hero.hot{background:linear-gradient(135deg,#4a1d63,#8a2340 75%,#c62839)}
+.hero.hot{background:linear-gradient(135deg,#8a2340,#c62839);color:#fff}
 .hero p{margin:0 0 12px;font-size:15px;font-weight:600}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:rgba(255,255,255,.14);border-radius:10px;padding:6px 10px}
+.stat{background:var(--stat);border-radius:10px;padding:6px 10px}
 .stat small{display:block;font-size:11px;opacity:.85}.stat b{font-size:16px}
 .strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
 .pc{flex:0 0 168px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;scroll-snap-align:start}
@@ -66,7 +71,7 @@ label{display:block;font-size:13px;color:var(--mute)}
 input,select{width:100%;font:inherit;font-size:14px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--field);color:var(--ink)}
 input:disabled{opacity:.35}
 input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--sf);outline-offset:1px}
-button.main{font:inherit;font-size:14px;background:var(--pu);color:#fff;border:0;border-radius:10px;padding:8px 16px;cursor:pointer}
+button.main{font:inherit;font-size:14px;background:var(--btn);color:#fff;border:0;border-radius:10px;padding:8px 16px;cursor:pointer}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;min-width:1300px;width:100%;font-size:13px}
 th{font-weight:600;color:var(--mute);text-align:right;padding:4px 6px;white-space:nowrap}
@@ -86,16 +91,18 @@ td:nth-child(1) input{min-width:150px;font-weight:600}td:nth-child(2) select{min
 </style>
 </head>
 <body>
-<header class="hd"><div class="hdin"><div class="brand"><svg viewBox="0 0 32 32" fill="none"><circle cx="16" cy="16" r="13" stroke="#ffc83d" stroke-width="2.5"/><circle cx="16" cy="16" r="7" stroke="#fff" stroke-width="2.5"/><path d="M16 16 26 8" stroke="#f2a900" stroke-width="3" stroke-linecap="round"/></svg><span>رادار</span></div><button class="ic" id="refresh" aria-label="به‌روزرسانی قیمت‌ها">↻</button></div><div class="stripe"></div></header>
+<header class="hd"><div class="hdin"><div class="brand"><svg viewBox="0 0 32 32" fill="none"><circle class="a" cx="16" cy="16" r="13" stroke-width="2.5"/><circle class="b" cx="16" cy="16" r="7" stroke-width="2.5"/><path class="c" d="M16 16 26 8" stroke-width="3" stroke-linecap="round"/></svg><span>رادار</span></div><button class="ic" id="refresh" aria-label="به‌روزرسانی قیمت‌ها">↻</button></div><div class="stripe"></div></header>
 <main>
 <div class="tab on" id="t-home">
  <div class="hero" id="hero"><p id="banner"></p>
   <div class="stats"><div class="stat"><small>دلار بازار (ت)</small><b id="sMk"></b></div><div class="stat"><small>دلار ذاتی (ت)</small><b id="sFair"></b></div><div class="stat"><small>حباب دلار</small><b id="sBub"></b></div></div>
-  <div class="small" style="color:#fff;opacity:.85;margin-top:8px" id="status"></div></div>
+  <div class="small" style="color:inherit;opacity:.85;margin-top:8px" id="status"></div></div>
  <h2>قیمت‌های مهم بازار</h2>
  <div class="strip" id="strip"></div>
  <h2>امروز چه کنم؟</h2>
  <div class="sum" id="sum"></div>
+ <h2>صندوق‌های درآمد ثابت</h2>
+ <div class="box" id="funds"><div class="small">در حال دریافت از فیپیران…</div></div>
  <p class="small">«کاهش سهم» یعنی برای کسی که دارد، نگه‌داشتنش در مدل جذابیت ندارد. این ابزار فقط مدل شما را اجرا می‌کند و مشاوره‌ی مالی نیست.</p>
 </div>
 
@@ -128,6 +135,7 @@ td:nth-child(1) input{min-width:150px;font-weight:600}td:nth-child(2) select{min
  <div class="dollar"><div><div class="small">دلار ذاتی</div><div class="big" id="fair"></div></div><div><div class="small">حباب دلار</div><div class="big" id="bub"></div></div><div class="small" id="fairH"></div></div>
  <div class="small">دلار ذاتی = پایه × (۱ + نرخ ماهانه) به توان تعداد ماه‌های گذشته | حباب = بازار ÷ ذاتی − ۱</div>
  </div>
+ <div class="box"><b>رنگ برنامه</b><div class="pal" id="pal"></div></div>
  <div class="box"><b>وزن معیارها</b>
  <div class="weights">
  <label>افق مقایسه‌ی رشد<select id="hor"><option value="7">۷ روزه</option><option value="30">۳۰ روزه</option></select></label>
@@ -244,6 +252,28 @@ function calc(){
   <p class="why">${o.why}</p><div class="chips">${chips}</div>${bars}</div>`}).join('');
  $('incomplete').innerHTML=bad.length?'<b>بدون سیگنال (اطلاعات کامل نیست):</b><br>'+bad.join('<br>'):'';
 }
+
+const PAL=[['saf','زعفرانی','linear-gradient(135deg,#f2a900,#ffd04a)'],['pur','بنفش شاهی','linear-gradient(135deg,#3b1a5e,#7a3fae)'],['wht','سفید و زرد','linear-gradient(135deg,#fff,#ffe08a)'],['crm','عنابی','linear-gradient(135deg,#6e1830,#c62839)'],['drk','تیره','linear-gradient(135deg,#14111a,#4a2275)']];
+const TC={saf:'#f2a900',pur:'#4a2275',wht:'#ffffff',crm:'#6e1830',drk:'#241a3a'};
+function setPal(p){document.documentElement.dataset.p=p;try{localStorage.setItem('rahdar_pal',p)}catch(e){}
+ const m=document.querySelector('meta[name=theme-color]');if(m)m.content=TC[p]||'#f2a900';
+ $('pal').innerHTML=PAL.map(([k,l,g])=>`<button data-pal="${k}" class="${k==p?'on':''}"><i style="background:${g}"></i>${l}</button>`).join('')}
+let FUNDS=null;
+async function loadFunds(){
+ const box=$('funds');
+ try{const r=await fetch('/api/funds',{cache:'no-store'});if(!r.ok)throw new Error('کد '+r.status);
+  const d=await r.json();if(d.error)throw new Error(d.error);FUNDS=d;renderFunds()}
+ catch(e){box.innerHTML='<div class="small">دریافت فهرست صندوق‌ها ممکن نشد ('+e.message+').</div>'}}
+function renderFunds(){
+ const box=$('funds');if(!FUNDS)return;
+ const fx=FUNDS.items.filter(f=>/درآمد ثابت/.test(f.typeName||'')&&f.m!=null&&(f.asset||0)>=1e11);
+ if(!fx.length){box.innerHTML='<div class="small">صندوق درآمد ثابتی پیدا نشد. نوع‌های دریافتی: '+Object.entries(FUNDS.typeNames||{}).map(([k,v])=>k+' ('+v+')').join('، ')+'</div>';return}
+ const top=fx.slice().sort((a,b)=>b.m-a.m).slice(0,8);
+ const avgA=top.slice(0,5).filter(f=>f.a!=null).reduce((s,f,_,arr)=>s+f.a/arr.length,0);
+ const c=x=>x==null?'—':'<span class="'+(x>0?'neg':x<0?'pos':'')+'">'+fa(x,1)+'٪</span>';
+ box.innerHTML=`<div class="small" style="margin-bottom:6px">برترین‌ها بر اساس بازده ۳۰ روزه (خالص دارایی حداقل ۱۰ میلیارد تومان). منبع: فیپیران${FUNDS.items[0]&&FUNDS.items[0].date?' | '+new Date(FUNDS.items[0].date).toLocaleDateString('fa-IR'):''}</div>
+ <div class="scroll"><table class="ft"><thead><tr><th>صندوق</th><th>۷ روز</th><th>۳۰ روز</th><th>سالانه</th></tr></thead><tbody>${top.map(f=>`<tr><td>${f.n}</td><td>${c(f.w)}</td><td>${c(f.m)}</td><td>${c(f.a)}</td></tr>`).join('')}</tbody></table></div>
+ <p class="small" style="margin:8px 0 6px">میانگین بازده سالانه‌ی ۵ صندوق برتر: <b>${fa(avgA,1)}٪</b></p><button class="main" id="applyY" data-y="${avgA.toFixed(1)}">قرار دادن این عدد در ردیف صندوق درآمد ثابت</button>`}
 function assetsY(y){const d=Math.pow(1+y/100,1/365)-1;return{d7:Math.pow(1+d,7)-1,d15:Math.pow(1+d,15)-1}}
 
 const LS='rahdar_v3';
@@ -277,10 +307,12 @@ document.addEventListener('click',e=>{
  const b=e.target.closest('button');if(!b)return;
  if(b.dataset.del!==undefined){assets.splice(+b.dataset.del,1);rows();calc();save()}
  if(b.id=='add'){assets.push(mk('سهام','stockOther'));rows();calc();save()}
- if(b.id=='refresh')live();
+ if(b.id=='refresh'){live();loadFunds()}
+ if(b.id=='applyY'){const a=assets.find(x=>x.t=='fixed');if(a){a.y=+b.dataset.y;save();rows();calc()}}
+ if(b.dataset.pal)setPal(b.dataset.pal);
  if(b.dataset.tab){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id=='t-'+b.dataset.tab));document.querySelectorAll('.bn button').forEach(x=>x.classList.toggle('on',x==b));window.scrollTo(0,0)}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-loadSaved();autoMonth();rows();calc();live();
+loadSaved();autoMonth();setPal(document.documentElement.dataset.p||'saf');rows();calc();live();loadFunds();
 </script>
 </body>
 </html>

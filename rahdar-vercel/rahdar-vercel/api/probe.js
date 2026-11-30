@@ -1,5 +1,5 @@
 // ابزار بررسی منابع: /api/probe?u=https://tradersarena.ir/...
-const ALLOW = ['tradersarena.ir','codal.ir','fipiran.com','ice.ir','melligold.com','tgju.org','tsetmc.com','mahoormeyar.ir','rahavard365.com'];
+const ALLOW = ['tradersarena.ir','codal.ir','fipiran.com','ice.ir','melligold.com','tgju.org','tsetmc.com','mahoormeyar.ir','rahavard365.com','fipiran.ir'];
 const UA = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
