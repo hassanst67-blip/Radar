@@ -144,7 +144,7 @@ table.ht{min-width:0;width:100%}table.ht td,table.ht th{padding:6px 8px;border-t
  <div class="box" id="autoBox">
   <b>بازار سهام (خودکار از بورس)</b>
   <div class="small" style="margin:4px 0 10px">فهرست زنده‌ی سهم‌ها بر اساس P/E نسبت به میانه‌ی همان صنعت و ورود پول حقیقی امروز. بعد از بسته‌شدن بازار، داده‌ی آخرین روز معاملاتی نشان داده می‌شود.</div>
-  <div class="seg" id="smode"><button data-sm="val" class="on">ارزنده‌ترین‌ها</button><button data-sm="pe">P/E پایین</button><button data-sm="flow">ورود پول حقیقی</button><button data-sm="usd">دلاری</button><button data-sm="cap">بزرگ‌ترین‌ها</button></div>
+  <div class="seg" id="smode"><button data-sm="val" class="on">ارزنده‌ترین‌ها</button><button data-sm="pe">P/E پایین</button><button data-sm="flow">ورود پول حقیقی</button><button data-sm="usd">دلاری</button><button data-sm="cap">پرمعامله‌ترین‌ها</button></div>
   <div class="grid" style="margin-top:10px"><label>صنعت<select id="ssec"><option value="">همه‌ی صنایع</option></select></label><label>حداقل ارزش معاملات امروز<select id="sliq"><option value="1">۱ میلیارد تومان</option><option value="5" selected>۵ میلیارد تومان</option><option value="20">۲۰ میلیارد تومان</option><option value="50">۵۰ میلیارد تومان</option></select></label></div>
   <div class="cards" id="slist" style="margin-top:12px"><div class="empty">در حال دریافت اطلاعات بازار…</div></div>
   <p class="small" id="snote"></p>
@@ -369,7 +369,7 @@ function autoScored(liq,sec,mode){
   return Object.assign({},s,{rel,val,fl,med:med[s.g]||null,score:val!=null?0.6*val+0.4*fl:null,usdc:s.cap&&usd?s.cap*1000/usd:null})});
  if(mode=='pe')list=list.filter(s=>s.rel!=null).sort((a,b)=>a.rel-b.rel);
  else if(mode=='flow')list.sort((a,b)=>b.fr-a.fr);
- else if(mode=='cap')list.sort((a,b)=>(b.cap||0)-(a.cap||0));
+ else if(mode=='cap')list.sort((a,b)=>b.v-a.v);
  else list=list.filter(s=>s.score!=null).sort((a,b)=>b.score-a.score);
  return list}
 const autoVd=s=>s.score==null?['بدون P/E','v-hold']:s.score>=0.35?['ارزنده','v-buy']:s.score>=0.1?['قابل بررسی','v-step']:s.score>-0.2?['معمولی','v-hold']:['گران نسبت به صنعت','v-avoid'];
@@ -407,18 +407,22 @@ function parseCdn(mwJ,ctJ,mapJ){
  const mp=findList(mapJ)||[];
  const sec={};mp.forEach(m=>{const s=fixAr(pick(m,['lVal18AFC','symbol'])),g=pick(m,['lSecVal','sector']);if(s&&g)sec[s]=fixAr(g)});
  const flow={};cts.forEach(c=>{const k=pick(c,['insCode','ins_code']);if(k!=null)flow[k]={vib:+pick(c,['buy_I_Volume'])||0,vis:+pick(c,['sell_I_Volume'])||0}});
- const out=[],gset={};
- arr.forEach(r=>{
-  const sym=fixAr(pick(r,['lva','symbol','l18'])),name=fixAr(pick(r,['lvc','name','l30'])),code=pick(r,['insCode','ins_code']);
-  const last=+pick(r,['pdv','pl','last'])||0,close=+pick(r,['pcl','pc'])||last,yest=+pick(r,['py'])||0,val=+pick(r,['tval'])||0;
-  const eps=+pick(r,['eps']),pe0=pick(r,['pe']),mv=+pick(r,['mv'])||0,z=+pick(r,['z'])||0;
-  if(!sym||/\d$/.test(sym)||!(last>0)||!(val>0))return;
-  const pe=pe0!==null&&pe0!=='-'&&+pe0>0?+(+pe0).toFixed(2):(eps>0&&close>0?+(close/eps).toFixed(2):null);
-  const gn=sec[sym]||'نامشخص';gset[gn]=gn;
-  const c=flow[code],net=c?(c.vib-c.vis)*last:0;
-  out.push({s:sym,n:name,g:gn,gn,p:Math.round(last/10),c:yest>0?+((last/yest-1)*100).toFixed(2):null,pe,eps:isNaN(eps)?null:eps,v:+(val/1e10).toFixed(2),cap:mv>0?Math.round(mv/10/1e9):(z>0?Math.round(last*z/1e10):null),fl:+(net/1e10).toFixed(2),fr:+Math.max(-1,Math.min(1,net/val)).toFixed(3)})});
- if(!out.length)throw new Error('ساختار داده‌ی بورس ناشناخته بود'+(arr[0]?'. فیلدها: '+Object.keys(arr[0]).slice(0,40).join(','):' (فهرست خالی)'));
- return{count:out.length,groups:gset,flowOk:cts.length>0,items:out,fetchedAt:new Date().toISOString()}}
+ const STOCK_T=new Set(['300','303','309']);
+ const build=onlyStocks=>{const out=[],gset={};
+  arr.forEach(r=>{
+   if(onlyStocks&&r.yVal!==undefined&&!STOCK_T.has(String(r.yVal)))return;
+   const sym=fixAr(pick(r,['lva','symbol','l18'])),name=fixAr(pick(r,['lvc','name','l30'])),code=pick(r,['insCode','ins_code','id']);
+   const last=+pick(r,['pdv','pDrCotVal','pl'])||0,close=+pick(r,['pcl','pClosing','pc'])||last,yest=+pick(r,['py','yClose'])||0,val=+pick(r,['qtc','tval'])||0;
+   const eps=+pick(r,['eps']),pe0=pick(r,['pe']);
+   if(!sym||/\d$/.test(sym)||!(last>0)||!(val>0))return;
+   const pe=pe0!==null&&pe0!=='-'&&+pe0>0?+(+pe0).toFixed(2):(eps>0&&close>0?+(close/eps).toFixed(2):null);
+   const gn=sec[sym]||MWG[String(pick(r,['csv','cs']))]||'نامشخص';gset[gn]=gn;
+   const c=flow[code],net=c?(c.vib-c.vis)*last:0;
+   out.push({s:sym,n:name,g:gn,gn,p:Math.round(last/10),c:yest>0?+((last/yest-1)*100).toFixed(2):null,pe,eps:isNaN(eps)?null:eps,v:+(val/1e10).toFixed(2),cap:null,fl:+(net/1e10).toFixed(2),fr:+Math.max(-1,Math.min(1,net/val)).toFixed(3)})});
+  return{out,gset}};
+ let r=build(true);if(!r.out.length)r=build(false);
+ if(!r.out.length)throw new Error('ساختار داده‌ی بورس ناشناخته بود'+(arr[0]?'. فیلدها: '+Object.keys(arr[0]).slice(0,40).join(','):' (فهرست خالی)'));
+ return{count:r.out.length,groups:r.gset,flowOk:cts.length>0,items:r.out,fetchedAt:new Date().toISOString()}}
 const stkCdn=async()=>{const B='https://cdn.tsetmc.com/api/';const j=async p=>{const r=await fetch(B+p);if(!r.ok)throw new Error('cdn: کد '+r.status);return r.json()};
  const q='ClosingPrice/GetMarketWatch?market=0&industrialGroup='+[1,2,3,4,5,6,7,8,9].map((n,i)=>'&paperTypes%5B'+i+'%5D='+n).join('')+'&showTraded=false&withBestLimits=false&hEven=0&RefID=0';
  const [a,b,c]=await Promise.all([j(q),j('ClientType/GetClientTypeAll').catch(()=>null),j('ClosingPrice/GetMarketMap?market=0&size=1000&sector=0&typeSelected=1').catch(()=>null)]);
@@ -464,7 +468,7 @@ async function loadFunds(){
 function renderFunds(){
  const box=$('funds');if(!FUNDS)return;
  let fx=FUNDS.items.filter(f=>(/درآمد ثابت/.test(f.typeName||'')||/درآمد ثابت/.test(f.n||''))&&f.m!=null&&(f.asset==null||f.asset>=1e9));
- if(!fx.length){box.innerHTML='<div class="small">صندوق درآمد ثابتی در داده‌ی دریافتی پیدا نشد. نوع‌های دریافتی: '+Object.entries(FUNDS.typeNames||{}).map(([k,v])=>k+' ('+v+')').join('، ')+(FUNDS.sample&&FUNDS.sample.length?'<br>فیلدها: '+FUNDS.sample.join(', '):'')+(FUNDS.raw?'<details class="dt"><summary>نمونه‌ی داده‌ی دریافتی</summary><div dir="ltr" style="font-size:11px;word-break:break-all">'+FUNDS.raw.replace(/[<>&]/g,'')+'</div></details>':'')+'</div>';return}
+ if(!fx.length){box.innerHTML='<div class="small">صندوق درآمد ثابتی در داده‌ی دریافتی پیدا نشد. نوع‌های دریافتی: '+Object.entries(FUNDS.typeNames||{}).map(([k,v])=>k+' ('+v+')').join('، ')+(FUNDS.sample&&FUNDS.sample.length?'<br>فیلدها: '+FUNDS.sample.join(', '):'')+(FUNDS.raw?'<div class="small" style="margin-top:8px">نمونه‌ی داده‌ی دریافتی (لطفاً همین را بفرستید):</div><div dir="ltr" style="font-size:11px;word-break:break-all;background:var(--soft);border-radius:8px;padding:6px">'+FUNDS.raw.replace(/[<>&]/g,'')+'</div>':'')+'</div>';return}
  const ann=fx.map(f=>Math.abs(f.a)).filter(x=>x>0).sort((x,y)=>x-y),sc=ann.length&&ann[Math.floor(ann.length/2)]<5?100:1;
  fx=fx.map(f=>Object.assign({},f,{w:f.w==null?null:f.w*sc,m:f.m*sc,a:f.a==null?null:f.a*sc}));
  const top=fx.slice().sort((a,b)=>b.m-a.m).slice(0,8);
