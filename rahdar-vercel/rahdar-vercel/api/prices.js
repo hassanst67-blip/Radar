@@ -50,7 +50,7 @@ function parseProfile(html) {
   return { price, ret30, ret7, src };
 }
 
-module.exports = async (req, res) => {
+async function build() {
   const out = { items: {}, errors: {}, warnings: {}, ret30Source: {}, fetchedAt: new Date().toISOString() };
   const raw = {};
   await Promise.all(Object.entries(PAGES).map(async ([k, slug]) => {
@@ -69,7 +69,12 @@ module.exports = async (req, res) => {
   });
     if (ons) out.ons = ons;
   out.usd = out.items.usd || null;
+  return out;
+}
+module.exports = async (req, res) => {
+  const out = await build();
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.setHeader('Cache-Control', 'public, s-maxage=60, stale-while-revalidate=120');
   res.status(200).send(JSON.stringify(out));
 };
+module.exports.fetchPrices = build;
