@@ -140,7 +140,16 @@ table.ht{min-width:0;width:100%}table.ht td,table.ht th{padding:6px 8px;border-t
   <p>روی «جزئیات بیشتر» هر کارت بزنید تا اعداد کامل را ببینید.</p></details><div class="cards" id="cards"></div><div class="incomplete" id="incomplete"></div></div>
 
 <div class="tab" id="t-stk">
- <h2>تحلیل سهام</h2>
+ <h2>سهام و صندوق‌ها</h2>
+ <div class="seg" id="skind" style="margin-bottom:12px"><button data-sk="s" class="on">سهام</button><button data-sk="f">صندوق‌ها</button></div>
+ <div class="box" id="fundBox" hidden>
+  <b>صندوق‌های بورسی</b>
+  <div class="small" style="margin:4px 0 10px">قیمت معاملاتی هر صندوق نسبت به NAV و ورود پول حقیقی امروز. صندوقی که زیر NAV معامله می‌شود (حباب منفی) ارزان‌تر از ارزش دارایی‌هایش است.</div>
+  <div class="seg" id="fmode"><button data-fm="" class="on">همه</button><button data-fm="fixed">درآمد ثابت</button><button data-fm="eq">سهامی</button><button data-fm="mix">مختلط</button><button data-fm="saf">زعفران</button><button data-fm="gold">طلا</button><button data-fm="lev">اهرمی</button></div>
+  <div id="fnote0" class="small" style="margin-top:10px"></div>
+  <div class="cards" id="flist" style="margin-top:12px"><div class="empty">در حال دریافت…</div></div>
+  <p class="small" id="fnote"></p>
+ </div>
  <div class="box" id="autoBox">
   <b>بازار سهام (خودکار از بورس)</b>
   <div class="small" style="margin:4px 0 10px">فهرست زنده‌ی سهم‌ها بر اساس P/E نسبت به میانه‌ی همان صنعت و ورود پول حقیقی امروز. بعد از بسته‌شدن بازار، داده‌ی آخرین روز معاملاتی نشان داده می‌شود.</div>
@@ -420,9 +429,21 @@ function parseCdn(mwJ,ctJ,mapJ){
    const c=flow[code],net=c?(c.vib-c.vis)*last:0;
    out.push({s:sym,n:name,g:gn,gn,p:Math.round(last/10),c:yest>0?+((last/yest-1)*100).toFixed(2):null,pe,eps:isNaN(eps)?null:eps,v:+(val/1e10).toFixed(2),cap:null,fl:+(net/1e10).toFixed(2),fr:val>0?+Math.max(-1,Math.min(1,net/val)).toFixed(3):0})});
   return{out,gset}};
+ const FT=[[/اهرم/,'lev'],[/مختلط/,'mix'],[/درآمد\s*ثابت/,'fixed'],[/زعفران/,'saf'],[/طلا|سکه|شمش/,'gold'],[/سهام|شاخص|بورس|پیشران|آرمان/,'eq']];
+ const funds=[];
+ arr.forEach(r=>{
+  const name=fixAr(pick(r,['lvc','name'])),sym=fixAr(pick(r,['lva','symbol']));
+  if(!sym||/\d$/.test(sym))return;
+  if(!(/^صندوق/.test(name)||String(r.yVal)==='305'))return;
+  const close0=+pick(r,['pcl','pClosing'])||0,last=+pick(r,['pdv','pDrCotVal'])||close0,val=+pick(r,['qtc'])||0,nav=+pick(r,['pRedTran'])||0,code=pick(r,['insCode','id']);
+  if(!(last>0))return;
+  const hit=FT.find(x=>x[0].test(name)),c=flow[code],net=c?(c.vib-c.vis)*last:0;
+  funds.push({s:sym,n:name,ft:hit?hit[1]:'other',p:Math.round(last/10),nav:nav>0?Math.round(nav/10):null,v:+(val/1e10).toFixed(2),fl:+(net/1e10).toFixed(2),fr:val>0?+Math.max(-1,Math.min(1,net/val)).toFixed(3):0})});
+ const bs=funds.filter(f=>f.nav).map(f=>Math.abs(f.p/f.nav-1)).sort((a,b)=>a-b);
+ const navOk=bs.length>=5&&bs[Math.floor(bs.length/2)]<0.15;
  let r=build(true);if(!r.out.length)r=build(false);
  if(!r.out.length){const x=arr[0]||{};throw new Error('هیچ نمادی پذیرفته نشد (کل: '+arr.length+'، ردشده: '+rej.n+')'+(arr[0]?'. نمونه: '+JSON.stringify({lva:x.lva,pdv:x.pdv,pcl:x.pcl,pClosing:x.pClosing,qtc:x.qtc,qtj:x.qtj,yVal:x.yVal,csv:x.csv,pe:x.pe}):' (فهرست خالی)'))}
- return{count:r.out.length,groups:r.gset,flowOk:cts.length>0,closed:r.out.every(x=>x.v===0),items:r.out,fetchedAt:new Date().toISOString()}}
+ return{count:r.out.length,groups:r.gset,flowOk:cts.length>0,closed:r.out.every(x=>x.v===0),items:r.out,funds,navOk,fetchedAt:new Date().toISOString()}}
 const stkCdn=async()=>{const B='https://cdn.tsetmc.com/api/';const j=async p=>{const r=await fetch(B+p);if(!r.ok)throw new Error('cdn: کد '+r.status);return r.json()};
  const q='ClosingPrice/GetMarketWatch?market=0&industrialGroup='+[1,2,3,4,5,6,7,8,9].map((n,i)=>'&paperTypes%5B'+i+'%5D='+n).join('')+'&showTraded=false&withBestLimits=false&hEven=0&RefID=0';
  const [a,b,c]=await Promise.all([j(q),j('ClientType/GetClientTypeAll').catch(()=>null),j('ClosingPrice/GetMarketMap?market=0&size=1000&sector=0&typeSelected=1').catch(()=>null)]);
@@ -437,7 +458,7 @@ async function loadAuto(){
  try{const d=await anyP([stkCdn(),stkDirect(),stkServer()]);AUTO=d;
   const sel=$('ssec'),cur=sel.value;
   sel.innerHTML='<option value="">همه‌ی صنایع</option>'+Object.entries(d.groups).filter(([g])=>d.items.some(s=>s.g==g)).sort((a,b)=>a[1].localeCompare(b[1],'fa')).map(([g,n])=>`<option value="${g}">${n}</option>`).join('');sel.value=cur;
-  renderAuto();calc();recordAndAlert()}
+  renderAuto();renderFundsX();calc();recordAndAlert()}
  catch(e){$('slist').innerHTML='<div class="empty"><b>دریافت خودکار سهام ممکن نشد</b><br><span dir="ltr">'+e.message+'</span><br>فعلاً می‌توانید جدول سهام را در بخش «افزودن و ویرایش دستی» پایین همین صفحه بچسبانید.</div>'}}
 function addAuto(sym){
  const s=AUTO&&AUTO.items.find(x=>x.s==sym);if(!s)return;
@@ -464,7 +485,7 @@ const fundServer=async()=>{const r=await fetch('/api/funds',{cache:'no-store'});
 async function loadFunds(){
  const box=$('funds');box.innerHTML='<div class="small">در حال دریافت از فیپیران…</div>';
  try{FUNDS=await anyP([fundDirect(),fundServer()]);renderFunds()}
- catch(e){box.innerHTML='<div class="small">فهرست صندوق‌ها دریافت نشد ('+e.message+'). فعلاً بازده سالانه‌ی صندوق را در «دارایی‌ها» دستی وارد کنید.</div>'}}
+ catch(e){box.innerHTML='<div class="small">بازده صندوق‌ها از فیپیران در دسترس نیست ('+e.message+'). تحلیل صندوق‌های بورسی (NAV و ورود پول حقیقی) از تب «سهام» ← «صندوق‌ها» در دسترس است؛ بازده سالانه را هم می‌توانید در «دارایی‌ها» دستی وارد کنید.</div><button class="addbtn" data-tab="stk" data-sk="f">دیدن صندوق‌های بورسی</button>'}}
 function renderFunds(){
  const box=$('funds');if(!FUNDS)return;
  let fx=FUNDS.items.filter(f=>(/درآمد ثابت/.test(f.typeName||'')||/درآمد ثابت/.test(f.n||''))&&f.m!=null&&(f.asset==null||f.asset>=1e9));
@@ -608,6 +629,32 @@ function renderHist(){
  $('htab').innerHTML=idx.length?`<thead><tr><th>تاریخ</th><th>حباب آن روز</th><th>نظر رادار</th><th>قیمت (ت)</th><th>۷ روز بعد</th><th>۳۰ روز بعد</th></tr></thead><tbody>${rowsH}</tbody>`:'<tbody><tr><td class="small">هنوز روزی ثبت نشده.</td></tr></tbody>';
  $('hnote').textContent=(n>=5?'در '+fa(n)+' مورد دارای نتیجه‌ی ۷ روزه، قیمت '+fa(hit)+' بار هم‌جهت با نظر رادار (خرید ← افزایش، پرهیز ← کاهش) تغییر کرد. نمونه‌ی کم است و معیار اعتبار نیست. ':'')+'ردیف‌های «(دستگاه)» فقط روی همین گوشی ثبت شده‌اند. سابقه‌ی رسمی، ثبت روزانه‌ی سرور است (راهنمای راه‌اندازی در README).'}
 
+
+// ---- صندوق‌های بورسی (NAV و پول حقیقی) ----
+let FM='';
+const FTN={fixed:'درآمد ثابت',eq:'سهامی',mix:'مختلط',saf:'زعفران',gold:'طلا',lev:'اهرمی',other:'سایر'};
+function fundScored(type){
+ if(!AUTO||!AUTO.funds)return[];
+ const liq=AUTO.closed?0:1;
+ return AUTO.funds.filter(f=>(!type||f.ft==type)&&f.v>=liq).map(f=>{
+  const b=f.nav>0&&AUTO.navOk?f.p/f.nav-1:null,w=(f.ft=='gold'||f.ft=='saf'||f.ft=='lev')?0.06:0.03;
+  const sv=b==null?null:-cl(b/w),fl=cl(f.fr/0.2);
+  return Object.assign({},f,{b,sv,fl,score:sv==null?null:0.6*sv+0.4*fl})}).sort((x,y)=>(y.score==null?-9:y.score)-(x.score==null?-9:x.score))}
+const fundVd=f=>f.score==null?['بدون NAV','v-hold']:f.score>=0.35?['ارزنده','v-buy']:f.score>=0.1?['قابل بررسی','v-step']:f.score>-0.2?['معمولی','v-hold']:['گران نسبت به NAV','v-avoid'];
+function renderFundsX(){
+ if(!AUTO){return}
+ const usdBub=(+$('usd').value)/(FAIR||1)-1,all=fundScored(FM),list=all.slice(0,30);
+ $('fnote0').textContent=(FM=='fixed'||FM=='')&&usdBub>=0.03?'حباب دلار بالای ۳٪ است؛ در این شرایط صندوق درآمد ثابت جای مناسب صبر کردن است. بین صندوق‌های درآمد ثابت، آن‌که ورود پول بیشتر یا قیمت نزدیک NAV دارد جذاب‌تر است.':'';
+ const cn=x=>`<div class="chip"><small>${x[0]}</small><b>${x[1]}</b></div>`;
+ $('flist').innerHTML=list.length?list.map(f=>{const v=fundVd(f),why=[];
+  if(f.b!=null)why.push(f.b<-0.01?'زیر NAV معامله می‌شود ('+pct(-f.b)+' ارزان‌تر).':f.b>0.01?'بالای NAV معامله می‌شود ('+pct(f.b)+' گران‌تر).':'نزدیک NAV معامله می‌شود.');
+  else why.push('NAV در داده‌ی دریافتی نبود یا معتبر نشد.');
+  if(Math.abs(f.fr)>=0.05)why.push(f.fr>0?'پول حقیقی خالص وارد شده است.':'پول حقیقی خالص خارج شده است.');
+  return `<div class="card"><div class="ch"><div><div class="name">${f.s}<span class="tag">${FTN[f.ft]}</span></div><div class="small">${f.n}</div><div class="price">${tm(f.p)}</div></div><div class="verdict ${v[1]}">${v[0]}</div></div><p class="why">${why.join(' ')}</p><div class="chips">${cn(['حباب نسبت به NAV',f.b==null?'—':sp(f.b)])}${cn(['ورود پول حقیقی امروز',(f.fl>0?'+':'')+fa(f.fl,1)+' میلیارد ت'])}</div><details class="dt"><summary>جزئیات بیشتر</summary><div class="chips">${cn(['NAV (ت)',f.nav?fa(f.nav):'—'])}${cn(['ارزش معاملات',fa(f.v,1)+' میلیارد ت'])}</div></details></div>`}).join(''):'<div class="empty">'+(AUTO.funds&&AUTO.funds.length?'صندوقی از این نوع پیدا نشد. اگر نام‌گذاری صندوق‌ها فرق دارد، «همه» را بزنید.':'در داده‌ی بازار صندوقی پیدا نشد.')+'</div>';
+ const cnt={};(AUTO.funds||[]).forEach(f=>cnt[f.ft]=(cnt[f.ft]||0)+1);
+ $('fnote').textContent='نمایش '+fa(list.length)+' از '+fa(all.length)+' صندوق. نوع هر صندوق از روی نامش حدس زده می‌شود ('+Object.entries(cnt).map(([k,v])=>FTN[k]+' '+fa(v)).join('، ')+'). '+(AUTO.navOk?'':'NAV دریافتی معتبر به نظر نرسید (حباب بیشتر صندوق‌ها غیرعادی بود)، پس رتبه‌بندی بر اساس NAV غیرفعال است. ')+'روش تحلیل صندوق سهامی و مختلط (ترکیب دارایی‌ها) هنوز اضافه نشده؛ این فهرست فقط حباب NAV و پول حقیقی را می‌سنجد، نه توصیه‌ی خرید.'}
+function setSK(k){document.querySelectorAll('#skind button').forEach(x=>x.classList.toggle('on',x.dataset.sk==k));$('fundBox').hidden=k!='f';$('autoBox').hidden=k=='f';if(k=='f')renderFundsX()}
+
 // ---- ثبت‌نام ----
 const REG='rahdar_reg';
 const regState=()=>{try{return JSON.parse(localStorage.getItem(REG)||'null')}catch(e){return null}};
@@ -641,6 +688,8 @@ document.addEventListener('click',e=>{
  if(b.id=='addStock'){stocks.push(mkS());rows();calc();save()}
  if(b.id=='doPaste'){const r=parsePaste($('paste').value);$('pasteMsg').textContent=r.ok?(fa(r.ok)+' سهم اضافه شد'+(r.skip?' و '+fa(r.skip)+' خط نادیده گرفته شد.':'.')):'خطی قابل‌خواندن پیدا نشد. هر خط باید دست‌کم نماد، صنعت، قیمت و ارزش بازار داشته باشد.';if(r.ok)$('paste').value='';rows();calc();save()}
  if(b.id=='refresh'){live();loadFunds();loadAuto()}
+ if(b.dataset.sk)setSK(b.dataset.sk);
+ if(b.dataset.fm!==undefined){FM=b.dataset.fm;document.querySelectorAll('#fmode button').forEach(x=>x.classList.toggle('on',x==b));renderFundsX()}
  if(b.dataset.sm){SMODE=b.dataset.sm;document.querySelectorAll('#smode button').forEach(x=>x.classList.toggle('on',x==b));renderAuto()}
  if(b.dataset.addauto)addAuto(b.dataset.addauto);
  if(b.id=='applyY'){const a=assets.find(x=>x.t=='fixed');if(a){a.y=+b.dataset.y;save();rows();calc()}}
