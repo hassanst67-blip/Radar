@@ -29,6 +29,7 @@ h2::before{content:"";width:5px;height:18px;border-radius:3px;background:var(--s
 .hero::after{content:"";position:absolute;left:-6px;bottom:-10px;width:150px;height:130px;opacity:var(--orn);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 130' fill='none' stroke='%23e6c968' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M10 125C30 90 55 60 95 20'/%3E%3Cpath d='M35 118C50 95 75 75 120 55'/%3E%3Cpath d='M60 125C70 105 90 92 135 85'/%3E%3Cpath d='M95 20c10 8 18 6 24-2-8-2-18-2-24 2z'/%3E%3Cpath d='M120 55c9 5 17 3 22-4-8-1-16 0-22 4z'/%3E%3Cpath d='M135 85c7 3 13 1 17-4-6 0-12 1-17 4z'/%3E%3C/svg%3E") no-repeat;pointer-events:none}
 .hero>*{position:relative;z-index:1}
 .hero.hot{}
+.hh{display:block;font-size:19px;font-weight:800;line-height:1.6}.hh2{display:block;font-size:12.5px;font-weight:600;opacity:.85;margin-bottom:6px}.hs{display:block;font-size:13.5px;font-weight:400;opacity:.92;line-height:1.8}
 .hero p{margin:0 0 12px;font-size:15.5px;font-weight:600}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .stat{background:var(--stat);border-radius:12px;padding:6px 10px;border:1px solid rgba(255,255,255,.12)}
@@ -273,10 +274,7 @@ function calc(){
  $('fair').textContent=fa(fair)+' ت';$('bub').textContent=sp(bd);$('bub').className='big '+(bd>0?'pos':'neg');
  $('fairH').textContent='رشد ذاتی دلار در '+fa(h)+' روز: '+pct(Math.pow(1+rate,h/30)-1);
  $('hero').className='hero'+(bd>=0.03?' hot':'');
- $('banner').textContent=bd>=0.03?'دلار '+pct(bd)+' بالاتر از ارزش ذاتی است (حباب مثبت بالای ۳٪). خرید دلار جذاب نیست و صندوق‌های درآمد ثابت جای مناسبی برای صبر کردن‌اند.'
-  :bd>=0?'دلار کمی ('+pct(bd)+') بالاتر از ارزش ذاتی است. هنوز حباب قابل‌توجهی نیست.'
-  :'دلار '+pct(-bd)+' زیر ارزش ذاتی است (حباب منفی). دلار و دارایی‌های دلاری نسبت به مدل ارزان‌اند و صندوق درآمد ثابت اولویت ندارد.';
- $('sMk').textContent=fa(usd);$('sFair').textContent=fa(fair);$('sBub').textContent=sp(bd);$('sBub').style.color=bd>0?'var(--bubred)':'var(--bubgrn)';
+  $('sMk').textContent=fa(usd);$('sFair').textContent=fa(fair);$('sBub').textContent=sp(bd);$('sBub').style.color=bd>0?'var(--bubred)':'var(--bubgrn)';
  const w=[+$('w1').value,+$('w2').value,+$('w3').value];['w1v','w2v','w3v'].forEach((id,i)=>$(id).textContent=fa(w[i])+'٪');
  const mode=$('gmode').value,scaleG=h==7?0.05:0.15;
  $('strip').innerHTML=assets.filter(a=>{const K=kind(a.t);return(K=='usd'||K=='gold')&&(K=='usd'?usd>0:a.p>0)}).map(a=>`<div class="pc"><div class="t">${a.n}</div><div class="p">${fa(kind(a.t)=='usd'?usd:a.p)} <span class="u">تومان</span></div>${badge(kind(a.t)=='usd'&&a.r7==null&&ur7!=null?ur7*100:a.r7)}</div>`).join('')||'<div class="small">با «↻» بالای صفحه قیمت‌ها پر می‌شوند.</div>';
@@ -310,7 +308,7 @@ function calc(){
   res.push({a,K,label,price,bub,bubM,rel,fairP,fairM,sv,sg,sf,fr,total,v,why:why.join(' ')});
  });
  res.sort((x,y)=>y.total-x.total);
- RES=res;FAIR=fair;renderHeat(res,usd);renderRank(res);
+ RES=res;FAIR=fair;renderHeat(res,usd);renderRank(res);renderHero(res,bd);
  const li=o=>`<li><span>${o.a.n} <span class="small">${o.label?'('+o.label+')':''}</span></span><span class="small">${o.K=='fixed'?fa(o.a.y,1)+'٪ سالانه':fa(o.price)+' ت'}</span></li>`;
  const g1=res.filter(o=>o.total>=0.1),g2=res.filter(o=>o.total<0.1&&o.total>-0.15),g3=res.filter(o=>o.total<=-0.15);
  const col=(c,t,arr,e)=>`<div class="col ${c}"><h3>${t}</h3>${arr.length?'<ul>'+arr.map(li).join('')+'</ul>':'<div class="small">'+e+'</div>'}</div>`;
@@ -440,7 +438,7 @@ function parseCdn(mwJ,ctJ,mapJ){
   const close0=+pick(r,['pcl','pClosing'])||0,last=+pick(r,['pdv','pDrCotVal'])||close0,val=+pick(r,['qtc'])||0,nav=+pick(r,['pRedTran'])||0,code=pick(r,['insCode','id']);
   if(!(last>0))return;
   const hit=FT.find(x=>x[0].test(name)),c=flow[code],net=c?(c.vib-c.vis)*last:0;
-  funds.push({s:sym,n:name,ft:/ماهور/.test(sym)||/ماهور/.test(name)?'fixed':(hit?hit[1]:'other'),p:Math.round(last/10),nav:nav>0?Math.round(nav/10):null,v:+(val/1e10).toFixed(2),fl:+(net/1e10).toFixed(2),fr:val>0?+Math.max(-1,Math.min(1,net/val)).toFixed(3):0})});
+  funds.push({ic:code,s:sym,n:name,ft:/ماهور/.test(sym)||/ماهور/.test(name)?'fixed':(hit?hit[1]:'other'),p:Math.round(last/10),nav:nav>0?Math.round(nav/10):null,v:+(val/1e10).toFixed(2),fl:+(net/1e10).toFixed(2),fr:val>0?+Math.max(-1,Math.min(1,net/val)).toFixed(3):0})});
  const bs=funds.filter(f=>f.nav).map(f=>Math.abs(f.p/f.nav-1)).sort((a,b)=>a-b);
  const navOk=bs.length>=5&&bs[Math.floor(bs.length/2)]<0.15;
  let r=build(true);if(!r.out.length)r=build(false);
@@ -460,7 +458,7 @@ async function loadAuto(){
  try{const d=await anyP([stkCdn(),stkDirect(),stkServer()]);AUTO=d;
   const sel=$('ssec'),cur=sel.value;
   sel.innerHTML='<option value="">همه‌ی صنایع</option>'+Object.entries(d.groups).filter(([g])=>d.items.some(s=>s.g==g)).sort((a,b)=>a[1].localeCompare(b[1],'fa')).map(([g,n])=>`<option value="${g}">${n}</option>`).join('');sel.value=cur;
-  renderAuto();renderFundsX();renderFundsHome();calc();recordAndAlert()}
+  renderAuto();renderFundsX();renderFundsHome();calc();recordAndAlert();loadFundYields()}
  catch(e){$('slist').innerHTML='<div class="empty"><b>دریافت خودکار سهام ممکن نشد</b><br><span dir="ltr">'+e.message+'</span><br>فعلاً می‌توانید جدول سهام را در بخش «افزودن و ویرایش دستی» پایین همین صفحه بچسبانید.</div>'}}
 function addAuto(sym){
  const s=AUTO&&AUTO.items.find(x=>x.s==sym);if(!s)return;
@@ -490,14 +488,19 @@ async function loadFunds(){
  catch(e){FUNDS_FAIL=true;renderFundsHome()}}
 function renderFundsHome(){
  const box=$('funds');if(!FUNDS_FAIL)return;
- const all=AUTO&&AUTO.funds?AUTO.funds:[],pin=all.find(f=>/ماهور/.test(f.s)||/ماهور/.test(f.n)),fx=assets.find(a=>a.t=='fixed'&&/ماهور/.test(a.n));
- const sc=AUTO?fundScored('fixed'):[],l=sc.filter(f=>f!==pin&&!/ماهور/.test(f.s)).slice(0,5);
- const row=(nm,txt)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px dashed var(--line);font-size:14px"><span>${nm}</span><span class="small">${txt}</span></div>`;
- let html='<div class="small" style="margin-bottom:8px">بازده سالانه‌ی صندوق‌ها از فیپیران در دسترس نیست. اول «ماهور»، بعد صندوق‌های درآمد ثابتِ بورسی که قیمت‌شان به NAV نزدیک‌تر است یا پول حقیقی بیشتری دارند:</div>';
- const ps=pin?fundScored('fixed').find(f=>f.s==pin.s):null;
- html+=row('<b>ماهور</b> <span class="tag">سنجاق‌شده</span>',[fx&&fx.y>0?'بازده سالانه '+fa(fx.y,1)+'٪ (ثبت‌شده توسط شما)':'',ps&&ps.b!=null?'NAV '+sp(ps.b):'',pin?(pin.fl>0?'+':'')+fa(pin.fl,1)+' میلیارد ت':(AUTO?'در داده‌ی بورس پیدا نشد':'')].filter(Boolean).join(' | ')||'—');
- html+=l.map(f=>row(`<b>${f.s}</b> <span class="small">${f.n.replace(/^صندوق\s*(س\.?\s*)?/,'')}</span>`,(f.b==null?'':'NAV '+sp(f.b)+' | ')+(f.fl>0?'+':'')+fa(f.fl,1)+' میلیارد ت')).join('');
- box.innerHTML=html+'<button class="addbtn" data-tab="stk" data-sk="f">همه‌ی صندوق‌های بورسی</button>'}
+ const all=AUTO&&AUTO.funds?AUTO.funds:[],isM=f=>/ماهور/.test(f.s)||/ماهور/.test(f.n),pin=all.find(isM),fx=assets.find(a=>a.t=='fixed'&&/ماهور/.test(a.n));
+ const sc=AUTO?fundScored('fixed'):[],withY=sc.filter(f=>!isM(f)&&FY[f.s]);
+ const l=(withY.length>=3?withY.sort((x,y)=>FY[y.s].a-FY[x.s].a):sc.filter(f=>!isM(f))).slice(0,5);
+ const line=(k,v)=>`<div><span class="small">${k}:</span> ${v}</div>`;
+ const row=(nm,L)=>`<div style="display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px dashed var(--line);font-size:14px;align-items:flex-start"><span>${nm}</span><span style="text-align:left;font-size:13px;white-space:nowrap">${L.join('')}</span></div>`;
+ const info=f=>{const L=[],y=FY[f.s];if(y)L.push(line('بازده تقریبی سالانه','<b>'+fa(y.a*100,1)+'٪</b>'));if(f.b!=null)L.push(line('حباب NAV',sp(f.b)));L.push(line('پول حقیقی امروز',(f.fl>0?'+':'')+fa(f.fl,1)+' میلیارد ت'));return L};
+ const ps=pin?sc.find(f=>f.s==pin.s):null,pl=[];
+ if(fx&&fx.y>0)pl.push(line('بازده سالانه (ثبت‌شده توسط شما)','<b>'+fa(fx.y,1)+'٪</b>'));
+ if(ps)info(ps).forEach(x=>pl.push(x));else if(AUTO)pl.push('<div class="small">در داده‌ی بورس پیدا نشد</div>');
+ let html='<div class="small" style="margin-bottom:8px">«ماهور» با بازده ثبت‌شده‌ی شما بالاست. بقیه از بورس‌اند؛ بازده‌ی آن‌ها تخمینی است (تغییر قیمت ۳۰ روز اخیر، سالانه‌شده) و با بازده رسمی NAV ممکن است فرق کند.</div>';
+ html+=row('<b>ماهور</b> <span class="tag">سنجاق‌شده</span>',pl.length?pl:['—']);
+ html+=l.map(f=>row(`<b>${f.s}</b><div class="small">${f.n.replace(/^صندوق\s*(س\.?\s*)?/,'')}</div>`,info(f))).join('');
+ box.innerHTML=html+(AUTO&&!Object.keys(FY).length?'<div class="small" style="margin-top:6px">در حال محاسبه‌ی بازده تقریبی…</div>':'')+'<button class="addbtn" data-tab="stk" data-sk="f">همه‌ی صندوق‌های بورسی</button>'}
 function renderFunds(){
  const box=$('funds');if(!FUNDS)return;
  let fx=FUNDS.items.filter(f=>(/درآمد ثابت/.test(f.typeName||'')||/درآمد ثابت/.test(f.n||''))&&f.m!=null&&(f.asset==null||f.asset>=1e9));
@@ -552,6 +555,10 @@ function parsePaste(txt){
 let RES=[],FAIR=0,HMK='usd',SERVER_HIST=[];
 const heatOf=b=>b>=0.15?{c:'#c0392b',t:'گران'}:b>=0.05?{c:'#e08a1e',t:'نسبتاً گران'}:b>-0.05?{c:'#8a8794',t:'نزدیک ارزش منصفانه'}:b>-0.15?{c:'#3aa56c',t:'ارزان'}:{c:'#16794a',t:'فرصت قابل بررسی'};
 function bourseMedPE(){if(!AUTO)return null;const a=AUTO.items.filter(s=>s.pe>=2&&s.pe<100&&s.v>=5).map(s=>s.pe).sort((x,y)=>x-y);return a.length>=10?a[Math.floor(a.length/2)]:null}
+function renderHero(res,bd){
+ const top=scoreList(res)[0];
+ const sub=bd>=0.03?'دلار '+pct(bd)+' بالاتر از ارزش ذاتی است؛ خرید دلار جذاب نیست و صندوق درآمد ثابت جای مناسب صبر است.':bd>=0?'دلار '+pct(bd)+' بالاتر از ارزش ذاتی است؛ حباب قابل‌توجهی نیست.':'دلار '+pct(-bd)+' زیر ارزش ذاتی است؛ جای بررسی دارد.';
+ $('banner').innerHTML=(top?'<span class="hh">جذاب‌ترین بازار امروز: '+top.n+'</span><span class="hh2">امتیاز '+fa(top.v)+' از ۱۰۰</span>':'<span class="hh">وضعیت امروز</span>')+'<span class="hs">'+sub+'</span>'}
 function renderHeat(res,usd){
  const it=[];
  res.forEach(o=>{if(o.bub!=null&&(o.K=='usd'||o.K=='gold'||o.K=='car'))it.push({n:o.a.n,b:o.bub})});
@@ -662,10 +669,32 @@ function renderFundsX(){
   if(f.b!=null)why.push(f.b<-0.01?'زیر NAV معامله می‌شود ('+pct(-f.b)+' ارزان‌تر).':f.b>0.01?'بالای NAV معامله می‌شود ('+pct(f.b)+' گران‌تر).':'نزدیک NAV معامله می‌شود.');
   else why.push('NAV در داده‌ی دریافتی نبود یا معتبر نشد.');
   if(Math.abs(f.fr)>=0.05)why.push(f.fr>0?'پول حقیقی خالص وارد شده است.':'پول حقیقی خالص خارج شده است.');
-  return `<div class="card"><div class="ch"><div><div class="name">${f.s}<span class="tag">${FTN[f.ft]}</span></div><div class="small">${f.n}</div><div class="price">${tm(f.p)}</div></div><div class="verdict ${v[1]}">${v[0]}</div></div><p class="why">${why.join(' ')}</p><div class="chips">${cn(['حباب نسبت به NAV',f.b==null?'—':sp(f.b)])}${cn(['ورود پول حقیقی امروز',(f.fl>0?'+':'')+fa(f.fl,1)+' میلیارد ت'])}</div><details class="dt"><summary>جزئیات بیشتر</summary><div class="chips">${cn(['NAV (ت)',f.nav?fa(f.nav):'—'])}${cn(['ارزش معاملات',fa(f.v,1)+' میلیارد ت'])}</div></details></div>`}).join(''):'<div class="empty">'+(AUTO.funds&&AUTO.funds.length?'صندوقی از این نوع پیدا نشد. اگر نام‌گذاری صندوق‌ها فرق دارد، «همه» را بزنید.':'در داده‌ی بازار صندوقی پیدا نشد.')+'</div>';
+  return `<div class="card"><div class="ch"><div><div class="name">${f.s}<span class="tag">${FTN[f.ft]}</span></div><div class="small">${f.n}</div><div class="price">${tm(f.p)}</div></div><div class="verdict ${v[1]}">${v[0]}</div></div><p class="why">${why.join(' ')}</p><div class="chips">${FY[f.s]?cn(['بازده تقریبی سالانه',fa(FY[f.s].a*100,1)+'٪']):''}${cn(['حباب نسبت به NAV',f.b==null?'—':sp(f.b)])}${cn(['ورود پول حقیقی امروز',(f.fl>0?'+':'')+fa(f.fl,1)+' میلیارد ت'])}</div><details class="dt"><summary>جزئیات بیشتر</summary><div class="chips">${cn(['NAV (ت)',f.nav?fa(f.nav):'—'])}${cn(['ارزش معاملات',fa(f.v,1)+' میلیارد ت'])}</div></details></div>`}).join(''):'<div class="empty">'+(AUTO.funds&&AUTO.funds.length?'صندوقی از این نوع پیدا نشد. اگر نام‌گذاری صندوق‌ها فرق دارد، «همه» را بزنید.':'در داده‌ی بازار صندوقی پیدا نشد.')+'</div>';
  const cnt={};(AUTO.funds||[]).forEach(f=>cnt[f.ft]=(cnt[f.ft]||0)+1);
  $('fnote').textContent='نمایش '+fa(list.length)+' از '+fa(all.length)+' صندوق. نوع هر صندوق از روی نامش حدس زده می‌شود ('+Object.entries(cnt).map(([k,v])=>FTN[k]+' '+fa(v)).join('، ')+'). '+(AUTO.navOk?'':'NAV دریافتی معتبر به نظر نرسید (حباب بیشتر صندوق‌ها غیرعادی بود)، پس رتبه‌بندی بر اساس NAV غیرفعال است. ')+'روش تحلیل صندوق سهامی و مختلط (ترکیب دارایی‌ها) هنوز اضافه نشده؛ این فهرست فقط حباب NAV و پول حقیقی را می‌سنجد، نه توصیه‌ی خرید.'}
 function setSK(k){document.querySelectorAll('#skind button').forEach(x=>x.classList.toggle('on',x.dataset.sk==k));$('fundBox').hidden=k!='f';$('autoBox').hidden=k=='f';if(k=='f')renderFundsX()}
+
+// ---- بازده تقریبی صندوق‌های درآمد ثابت از تغییر قیمت (چون فیپیران در دسترس نیست) ----
+let FY={};
+async function fundYield(f){
+ const j=await fetch('https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/'+f.ic+'/45').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
+ const arr=((j&&j.closingPriceDaily)||[]).filter(x=>x&&x.dEven&&(+x.pClosing>0||+x.pDrCotVal>0)).sort((a,b)=>b.dEven-a.dEven);
+ if(arr.length<5)return null;
+ const dt=x=>{const s=String(x.dEven);return Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8))},px=x=>+x.pClosing>0?+x.pClosing:+x.pDrCotVal;
+ const t0=dt(arr[0]),p0=px(arr[0]);
+ const near=d=>{let best=null;arr.forEach(x=>{const k=(t0-dt(x))/864e5;if(k>=d-2&&(!best||Math.abs(k-d)<Math.abs(best.k-d)))best={x,k}});return best};
+ const b30=near(30),b7=near(7);
+ const r30=b30?p0/px(b30.x)-1:null,r7=b7?p0/px(b7.x)-1:null;
+ if(r30==null||!isFinite(r30)||Math.abs(r30)>0.5)return null;
+ return{r7,r30,a:Math.pow(1+r30,365/b30.k)-1,days:b30.k}}
+async function loadFundYields(){
+ if(!AUTO||!AUTO.funds)return;
+ const day=todayStr(),c=jget('rahdar_fy',null);
+ if(c&&c.d===day&&c.m&&Object.keys(c.m).length){FY=c.m;renderFundsHome();renderFundsX();return}
+ const fx=AUTO.funds.filter(f=>f.ft=='fixed'&&f.ic).slice(0,60),m={};let i=0;
+ const worker=async()=>{while(i<fx.length){const f=fx[i++];try{const y=await fundYield(f);if(y)m[f.s]=y}catch(e){}}};
+ await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
+ FY=m;if(Object.keys(m).length)jset('rahdar_fy',{d:day,m});renderFundsHome();renderFundsX()}
 
 // ---- ثبت‌نام ----
 const REG='rahdar_reg';
