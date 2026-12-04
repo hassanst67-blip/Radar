@@ -67,7 +67,7 @@ async function build() {
   ['sekeb', 'sekee'].forEach(k => {
     if (raw[k]) out.items[k] = { price: toman(raw[k].price), intrinsicUsd: ons ? +(ons / GRAM * COIN_PURE_G).toFixed(2) : null, ret30: raw[k].ret30, ret7: raw[k].ret7 };
   });
-    if (ons) out.ons = ons;
+    if (ons) { out.ons = ons; out.onsRet = { ret7: raw.ons.ret7, ret30: raw.ons.ret30 }; }
   out.usd = out.items.usd || null;
   return out;
 }
