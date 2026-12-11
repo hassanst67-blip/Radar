@@ -8,8 +8,16 @@ const cl = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 const fa = (x, d = 0) => isFinite(x) ? Number(x).toLocaleString('fa-IR', { maximumFractionDigits: d }) : '—';
 const sp = x => (x > 0 ? '+' : '') + fa(x * 100, 1) + '٪';
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const MONO = process.env.TABLE_STYLE === 'mono';
+const RLM = '\u200F';
 const pre = lines => '<pre>' + lines.map(esc).join('\n') + '</pre>';
 const pad = (s, n) => { s = String(s); return s.length >= n ? s : s + ' '.repeat(n - s.length); };
+// جدول: حالت پیش‌فرض متن ساده با فونت عادی تلگرام (راست‌به‌چپ)؛ با TABLE_STYLE=mono جدول هم‌عرض
+function tbl(head, rows, widths, fmt) {
+  if (MONO) return pre([head.map((h, i) => pad(h, widths[i])).join('')].concat(rows.map(r => r.map((c, i) => pad(c, widths[i])).join(''))));
+  const f = fmt || (r => '<b>' + esc(r[0]) + '</b>: ' + esc(r[1]) + (r.length > 2 ? ' — ' + r.slice(2).map(esc).join(' | ') : ''));
+  return rows.map(r => RLM + '• ' + f(r)).join('\n');
+}
 const heat = b => b >= 0.15 ? '🔴 گران' : b >= 0.05 ? '🟠 نسبتاً گران' : b > -0.05 ? '⚪ نزدیک منصفانه' : b > -0.15 ? '🟢 ارزان' : '🟢🟢 فرصت بررسی';
 
 // برنامه‌ی ارسال به وقت تهران
@@ -35,9 +43,9 @@ function nearestSlot(d = new Date(), tol = 50) {
 }
 function header(title) {
   const when = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-  return '📡 <b>رادار | ' + esc(title) + '</b>\n<i>' + esc(when) + '</i>\n';
+  return RLM + '📡 <b>رادار | ' + esc(title) + '</b>\n' + RLM + '<i>' + esc(when) + '</i>\n';
 }
-const footer = () => '\n<i>خروجی مدل رادار است؛ توصیه‌ی مالی نیست.</i>' + (process.env.SITE_URL ? '\n' + esc(process.env.SITE_URL) : '');
+const footer = () => '\n' + RLM + '<i>خروجی مدل رادار است؛ توصیه‌ی مالی نیست.</i>' + (process.env.SITE_URL ? '\n' + esc(process.env.SITE_URL) : '');
 
 async function getCtx(need) {
   const c = {};
@@ -49,22 +57,22 @@ async function getCtx(need) {
 }
 const S = {
   prices(c) {
-    const it = c.prices.items, L = [];
-    if (it.usd) L.push(pad('دلار آزاد', 16) + fa(it.usd.price) + ' ت');
-    if (it.gold18) L.push(pad('طلای ۱۸ عیار', 16) + fa(it.gold18.price) + ' ت');
-    if (it.sekee) L.push(pad('سکه امامی', 16) + fa(it.sekee.price) + ' ت');
-    if (it.sekeb) L.push(pad('سکه بهار آزادی', 16) + fa(it.sekeb.price) + ' ت');
-    if (c.prices.ons) L.push(pad('اونس جهانی', 16) + fa(c.prices.ons, 2) + ' $');
-    return L.length ? '💰 <b>قیمت‌های مهم بازار</b>\n' + pre(L) : '';
+    const it = c.prices.items, R = [];
+    if (it.usd) R.push(['دلار آزاد', fa(it.usd.price) + ' ت']);
+    if (it.gold18) R.push(['طلای ۱۸ عیار', fa(it.gold18.price) + ' ت']);
+    if (it.sekee) R.push(['سکه امامی', fa(it.sekee.price) + ' ت']);
+    if (it.sekeb) R.push(['سکه بهار آزادی', fa(it.sekeb.price) + ' ت']);
+    if (c.prices.ons) R.push(['اونس جهانی', fa(c.prices.ons, 2) + ' دلار']);
+    return R.length ? RLM + '💰 <b>قیمت‌های مهم بازار</b>\n' + tbl(['بازار', 'قیمت'], R, [16, 22]) : '';
   },
   fair(c) {
     const m = c.snap.m.usd;
-    return '🧮 <b>ارزش ذاتی دلار</b>\n' + pre([pad('دلار ذاتی', 14) + fa(c.snap.fair) + ' ت', pad('دلار بازار', 14) + fa(m.p) + ' ت', pad('حباب دلار', 14) + sp(m.b)]) +
-      (m.b >= 0.03 ? '\nحباب دلار بالای ۳٪ است؛ خرید دلار جذاب نیست و صندوق درآمد ثابت جای مناسب صبر است.' : '');
+    return RLM + '🧮 <b>ارزش ذاتی دلار</b>\n' + tbl(['', ''], [['دلار ذاتی', fa(c.snap.fair) + ' ت'], ['دلار بازار', fa(m.p) + ' ت'], ['حباب دلار', sp(m.b)]], [14, 20]) +
+      (m.b >= 0.03 ? '\n' + RLM + 'حباب دلار بالای ۳٪ است؛ خرید دلار جذاب نیست و صندوق درآمد ثابت جای مناسب صبر است.' : '');
   },
   bubbles(c) {
-    const L = Object.values(c.snap.m).map(x => pad(x.n, 15) + pad(sp(x.b), 8) + heat(x.b));
-    return '🗺 <b>حباب بازارها</b> (نسبت به دلار ذاتی)\n' + pre(L);
+    const R = Object.values(c.snap.m).map(x => [x.n, sp(x.b), heat(x.b)]);
+    return RLM + '🗺 <b>حباب بازارها</b> (نسبت به دلار ذاتی)\n' + tbl(['بازار', 'حباب', 'وضعیت'], R, [15, 8, 18]);
   },
   rank(c) {
     const bd = c.snap.m.usd.b, gold = ['gold18', 'sekeb', 'sekee'].map(k => c.snap.m[k]).filter(Boolean), rows = [];
@@ -73,24 +81,25 @@ const S = {
     rows.push({ n: 'صندوق درآمد ثابت', s: bd >= 0.03 ? 0.6 + 0.4 * cl((bd - 0.03) / 0.07, 0, 1) : bd >= 0 ? 0.1 + 0.2 * bd / 0.03 : -0.3 });
     if (c.mkt) { const a = tse.scoreStocks(c.mkt).map(s => s.score).sort((x, y) => x - y); if (a.length >= 10) rows.push({ n: 'بورس (میانه‌ی سهم‌های پرمعامله)', s: a[Math.floor(a.length / 2)] }); }
     rows.sort((a, b) => b.s - a.s);
-    return '🏆 <b>اگر امروز پول نقد داشتی، کدام بازار جذاب‌تر بود؟</b>\n' + pre(rows.map((r, i) => fa(i + 1) + '. ' + pad(r.n, 24) + fa(Math.round((cl(r.s) + 1) / 2 * 100)) + ' از ۱۰۰'));
+    return RLM + '🏆 <b>اگر امروز پول نقد داشتی، کدام بازار جذاب‌تر بود؟</b>\n' + tbl(['', ''], rows.map((r, i) => [fa(i + 1) + '. ' + r.n, fa(Math.round((cl(r.s) + 1) / 2 * 100)) + ' از ۱۰۰']), [26, 10]);
   },
   news(c) {
     if (!c.news || !c.news.length) return '';
-    return '📰 <b>اخبار اقتصادی</b>\n' + c.news.slice(0, 6).map(n => '• <a href="' + esc(n.link) + '">' + esc(n.title) + '</a>' + (n.source ? ' <i>(' + esc(n.source) + ')</i>' : '')).join('\n');
+    return RLM + '📰 <b>اخبار اقتصادی</b>\n' + c.news.slice(0, 6).map(n => RLM + '• <a href="' + esc(n.link) + '">' + esc(n.title) + '</a>' + (n.source ? ' <i>(' + esc(n.source) + ')</i>' : '')).join('\n');
   },
   ounce(c) {
-    let t = '🥇 <b>اونس جهانی طلا</b>' + (c.prices.ons ? ': ' + fa(c.prices.ons, 2) + ' دلار' + (c.prices.onsRet && c.prices.onsRet.ret7 != null ? ' (' + (c.prices.onsRet.ret7 > 0 ? '+' : '') + fa(c.prices.onsRet.ret7, 1) + '٪ در ۷ روز)' : '') : '');
+    let t = RLM + '🥇 <b>اونس جهانی طلا</b>' + (c.prices.ons ? ': ' + fa(c.prices.ons, 2) + ' دلار' + (c.prices.onsRet && c.prices.onsRet.ret7 != null ? ' (' + (c.prices.onsRet.ret7 > 0 ? '+' : '') + fa(c.prices.onsRet.ret7, 1) + '٪ در ۷ روز)' : '') : '');
     const f = c.forecasts || [];
-    if (!f.length) return t + '\nپیش‌بینی تازه‌ای از نهادهای معتبر در تیتر خبرها پیدا نشد.';
-    return t + '\n<b>پیش‌بینی نهادها (از تیتر خبرها)</b>\n' + f.slice(0, 5).map(x => '• ' + esc(x.inst.join('، ')) + (x.targets.length ? ' — هدف: ' + fa(Math.max(...x.targets)) + ' دلار' : '') + '\n  <a href="' + esc(x.link) + '">' + esc(x.title) + '</a>' + (x.source ? ' <i>(' + esc(x.source) + ')</i>' : '')).join('\n');
+    if (!f.length) return t + '\n' + RLM + 'پیش‌بینی تازه‌ای از نهادهای معتبر در تیتر خبرها پیدا نشد.';
+    return t + '\n' + RLM + '<b>پیش‌بینی نهادها (از تیتر خبرها)</b>\n' + f.slice(0, 5).map(x => RLM + '• <b>' + esc(x.inst.join('، ')) + '</b>' + (x.targets.length ? ' — هدف: ' + fa(Math.max(...x.targets)) + ' دلار' : '') + '\n<a href="' + esc(x.link) + '">' + esc(x.title) + '</a>' + (x.source ? ' <i>(' + esc(x.source) + ')</i>' : '')).join('\n');
   },
   stocks(c) {
     if (!c.mkt) return '';
-    if (c.mkt.closed) return '📈 <b>سهم‌های ارزنده</b>\nبازار بسته است؛ فهرست در روز معاملاتی بعد ارسال می‌شود.';
+    if (c.mkt.closed) return RLM + '📈 <b>سهم‌های ارزنده</b>\nبازار بسته است؛ فهرست در روز معاملاتی بعد ارسال می‌شود.';
     const l = tse.scoreStocks(c.mkt).filter(s => s.score >= 0.1).slice(0, 8);
-    if (!l.length) return '📈 <b>سهم‌های ارزنده</b>\nامروز سهمی با معیارهای رادار پیدا نشد.';
-    return '📈 <b>سهم‌های ارزنده</b> (P/E نسبت به صنعت + پول حقیقی)\n' + pre([pad('نماد', 9) + pad('P/E', 6) + pad('صنعت P/E', 9) + 'پول حقیقی'].concat(l.map(s => pad(s.s, 9) + pad(fa(s.pe, 1), 6) + pad(fa(s.med, 1), 9) + (s.fl > 0 ? '+' : '') + fa(s.fl, 1) + ' م.ت')));
+    if (!l.length) return RLM + '📈 <b>سهم‌های ارزنده</b>\nامروز سهمی با معیارهای رادار پیدا نشد.';
+    const R = l.map(s => [s.s, 'P/E ' + fa(s.pe, 1) + ' (صنعت ' + fa(s.med, 1) + ')', 'پول حقیقی ' + (s.fl > 0 ? '+' : '') + fa(s.fl, 1) + ' م.ت']);
+    return RLM + '📈 <b>سهم‌های ارزنده</b> (P/E نسبت به صنعت + پول حقیقی)\n' + tbl(['نماد', 'P/E', 'پول حقیقی'], R, [9, 22, 16]);
   },
   async funds(c) {
     if (!c.mkt) return '';
@@ -98,9 +107,9 @@ const S = {
     if (!l.length) return '';
     const pin = process.env.PINNED_YIELD ? ' (بازده ثبت‌شده: ' + fa(+process.env.PINNED_YIELD, 1) + '٪)' : '';
     const top = l.filter(f => !/ماهور/.test(f.s)).slice(0, 5), mh = l.find(f => /ماهور/.test(f.s));
-    const row = f => pad(f.s, 10) + pad(fa(f.y.r30 * 100, 1) + '٪', 8) + pad(fa(f.y.a * 100, 0) + '٪', 8) + (f.b == null ? '—' : sp(f.b));
-    return '🏦 <b>بهترین صندوق‌های درآمد ثابت (بازده ماهانه)</b>\n' + pre([pad('نماد', 10) + pad('۳۰روز', 8) + pad('سالانه', 8) + 'NAV'].concat(top.map(row), mh ? ['— ' + 'ماهور:', row(mh)] : [])) +
-      '\n<i>بازده تقریبی از تغییر قیمت ۳۰ روز است و با بازده رسمی NAV فرق دارد.' + esc(pin) + '</i>';
+    const row = f => [f.s, 'ماهانه ' + fa(f.y.r30 * 100, 1) + '٪', 'سالانه ≈ ' + fa(f.y.a * 100, 0) + '٪', 'NAV ' + (f.b == null ? '—' : sp(f.b))];
+    return RLM + '🏦 <b>بهترین صندوق‌های درآمد ثابت (بازده ماهانه)</b>\n' + tbl(['نماد', 'ماهانه', 'سالانه', 'NAV'], top.map(row).concat(mh ? [[mh.s + ' 📌'].concat(row(mh).slice(1))] : []), [10, 14, 14, 12]) +
+      '\n' + RLM + '<i>بازده تقریبی از تغییر قیمت ۳۰ روز است و با بازده رسمی NAV فرق دارد.' + esc(pin) + '</i>';
   },
 };
 // خروجی: آرایه‌ای از پیام‌ها (هر کدام زیر ۴۰۰۰ نویسه)
