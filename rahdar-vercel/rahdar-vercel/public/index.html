@@ -29,6 +29,7 @@ h2::before{content:"";width:5px;height:18px;border-radius:3px;background:var(--s
 .hero::after{content:"";position:absolute;left:-6px;bottom:-10px;width:150px;height:130px;opacity:var(--orn);background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 150 130' fill='none' stroke='%23e6c968' stroke-width='1.6' stroke-linecap='round'%3E%3Cpath d='M10 125C30 90 55 60 95 20'/%3E%3Cpath d='M35 118C50 95 75 75 120 55'/%3E%3Cpath d='M60 125C70 105 90 92 135 85'/%3E%3Cpath d='M95 20c10 8 18 6 24-2-8-2-18-2-24 2z'/%3E%3Cpath d='M120 55c9 5 17 3 22-4-8-1-16 0-22 4z'/%3E%3Cpath d='M135 85c7 3 13 1 17-4-6 0-12 1-17 4z'/%3E%3C/svg%3E") no-repeat;pointer-events:none}
 .hero>*{position:relative;z-index:1}
 .hero.hot{}
+.nw{padding:8px 0;border-top:1px dashed var(--line);font-size:14px;line-height:1.8}.nw:first-child{border-top:0}.nw a{color:var(--ink);text-decoration:none;font-weight:600}.nw small{display:block;color:var(--mute);font-size:11.5px}
 .chips .note{grid-column:1/-1;font-size:12px;color:var(--mute);line-height:1.8}
 .hh{display:block;font-size:19px;font-weight:800;line-height:1.6}.hh2{display:block;font-size:12.5px;font-weight:600;opacity:.85;margin-bottom:6px}.hs{display:block;font-size:13.5px;font-weight:400;opacity:.92;line-height:1.8}
 .hero p{margin:0 0 12px;font-size:15.5px;font-weight:600}
@@ -130,6 +131,8 @@ table.ht{min-width:0;width:100%}table.ht td,table.ht th{padding:6px 8px;border-t
  <h2>امروز چه کنم؟</h2><div class="sum" id="sum"></div>
  <h2>سهم‌های ارزنده</h2><div id="picks"></div>
  <h2>صندوق‌های درآمد ثابت</h2><div class="box" id="funds"><div class="small">در حال دریافت از فیپیران…</div></div>
+ <h2>اخبار اقتصادی امروز</h2><div class="box" id="newsBox"><div class="small">در حال دریافت…</div></div>
+ <h2>پیش‌بینی اونس جهانی طلا</h2><div class="box" id="fcBox"><div class="small">در حال دریافت…</div></div>
  <p class="small">«کاهش سهم» یعنی برای کسی که دارد، نگه‌داشتنش در مدل جذابیت ندارد. این ابزار فقط مدل شما را اجرا می‌کند و مشاوره‌ی مالی نیست.</p>
 </div>
 
@@ -714,6 +717,16 @@ async function loadFundYields(){
  await Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]);
  FY=m;if(Object.keys(m).length)jset('rahdar_fy',{d:day,m});renderFundsHome();renderFundsX()}
 
+// ---- اخبار و پیش‌بینی اونس ----
+const escH=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const ago=t=>{const m=Math.round((Date.now()-t)/6e4);return m<60?fa(Math.max(m,1))+' دقیقه پیش':m<1440?fa(Math.round(m/60))+' ساعت پیش':fa(Math.round(m/1440))+' روز پیش'};
+async function loadNews(){
+ try{const r=await fetch('/api/news',{cache:'no-store'});if(!r.ok)throw new Error('کد '+r.status);const d=await r.json();if(d.error)throw new Error(d.error);
+  const it=x=>`<div class="nw"><a href="${escH(x.link)}" target="_blank" rel="noopener noreferrer">${escH(x.title)}</a><small>${escH(x.source||'')}${x.t?' • '+ago(x.t):''}</small></div>`;
+  $('newsBox').innerHTML=d.news&&d.news.length?d.news.slice(0,8).map(it).join('')+'<div class="small" style="margin-top:6px">فقط تیتر و لینک خبرها از Google News؛ نظر رادار نیست.</div>':'<div class="small">خبری پیدا نشد.</div>';
+  $('fcBox').innerHTML=d.forecasts&&d.forecasts.length?d.forecasts.slice(0,5).map(x=>`<div class="nw"><b>${escH(x.inst.join('، '))}</b>${x.targets.length?' <span class="tag">هدف '+fa(Math.max(...x.targets))+' دلار</span>':''}<br><a href="${escH(x.link)}" target="_blank" rel="noopener noreferrer" dir="ltr" style="font-weight:400">${escH(x.title)}</a><small>${escH(x.source||'')}${x.t?' • '+ago(x.t):''}</small></div>`).join('')+'<div class="small" style="margin-top:6px">این‌ها پیش‌بینی خود نهادها است که در تیتر خبرها آمده؛ رادار پیش‌بینی نمی‌کند و پیش‌بینی‌ها قطعی نیستند و عوض می‌شوند.</div>':'<div class="small">پیش‌بینی تازه‌ای از نهادهای معتبر در تیتر خبرها پیدا نشد.</div>'}
+ catch(e){$('newsBox').innerHTML='<div class="small">دریافت اخبار ممکن نشد ('+escH(e.message)+').</div>';$('fcBox').innerHTML=''}}
+
 // ---- ثبت‌نام ----
 const REG='rahdar_reg';
 const regState=()=>{try{return JSON.parse(localStorage.getItem(REG)||'null')}catch(e){return null}};
@@ -746,7 +759,7 @@ document.addEventListener('click',e=>{
  if(b.id=='doReg')doReg();
  if(b.id=='addStock'){stocks.push(mkS());rows();calc();save()}
  if(b.id=='doPaste'){const r=parsePaste($('paste').value);$('pasteMsg').textContent=r.ok?(fa(r.ok)+' سهم اضافه شد'+(r.skip?' و '+fa(r.skip)+' خط نادیده گرفته شد.':'.')):'خطی قابل‌خواندن پیدا نشد. هر خط باید دست‌کم نماد، صنعت، قیمت و ارزش بازار داشته باشد.';if(r.ok)$('paste').value='';rows();calc();save()}
- if(b.id=='refresh'){live();loadFunds();loadAuto()}
+ if(b.id=='refresh'){live();loadFunds();loadAuto();loadNews()}
  if(b.dataset.sk)setSK(b.dataset.sk);
  if(b.dataset.fm!==undefined){FM=b.dataset.fm;document.querySelectorAll('#fmode button').forEach(x=>x.classList.toggle('on',x==b));renderFundsX()}
  if(b.dataset.sm){SMODE=b.dataset.sm;document.querySelectorAll('#smode button').forEach(x=>x.classList.toggle('on',x==b));renderAuto()}
@@ -756,7 +769,7 @@ document.addEventListener('click',e=>{
  if(b.dataset.hm){HMK=b.dataset.hm;renderHist()}
  if(b.dataset.tab){const t=b.dataset.tab,nav=t=='assets'?'set':t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.id=='t-'+t));document.querySelectorAll('.bn button').forEach(x=>x.classList.toggle('on',x.dataset.tab==nav));window.scrollTo(0,0);if(t=='hist')renderHist()}});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
-loadSaved();autoMonth();showReg();renderAlerts();loadServerHist();setPal(document.documentElement.dataset.p||'ivr');rows();calc();live();loadFunds();loadAuto();
+loadSaved();autoMonth();showReg();renderAlerts();loadServerHist();loadNews();setPal(document.documentElement.dataset.p||'ivr');rows();calc();live();loadFunds();loadAuto();
 </script>
 </body>
 </html>

@@ -60,3 +60,4 @@ module.exports = async (req, res) => {
   } catch (e) { res.status(200).send(JSON.stringify({ error: String(e.message || e) })); }
 };
 module.exports.parse = parse;
+module.exports.GROUPS = GROUPS;

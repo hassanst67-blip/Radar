@@ -8,6 +8,12 @@
     },
     "api/snapshot.js": {
       "maxDuration": 30
+    },
+    "api/post.js": {
+      "maxDuration": 60
+    },
+    "api/news.js": {
+      "maxDuration": 20
     }
   },
   "crons": [

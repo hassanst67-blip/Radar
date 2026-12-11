@@ -1,0 +1,128 @@
+// ساخت و ارسال پیام‌های کانال تلگرام. توکن و کانال فقط از متغیرهای محیطی خوانده می‌شوند، هرگز داخل کد نیست.
+const { fetchPrices } = require('../api/prices.js');
+const { buildSnapshot } = require('../api/snapshot.js');
+const { economyNews, ounceForecasts } = require('./news.js');
+const tse = require('./tsetmc.js');
+
+const cl = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
+const fa = (x, d = 0) => isFinite(x) ? Number(x).toLocaleString('fa-IR', { maximumFractionDigits: d }) : '—';
+const sp = x => (x > 0 ? '+' : '') + fa(x * 100, 1) + '٪';
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const pre = lines => '<pre>' + lines.map(esc).join('\n') + '</pre>';
+const pad = (s, n) => { s = String(s); return s.length >= n ? s : s + ' '.repeat(n - s.length); };
+const heat = b => b >= 0.15 ? '🔴 گران' : b >= 0.05 ? '🟠 نسبتاً گران' : b > -0.05 ? '⚪ نزدیک منصفانه' : b > -0.15 ? '🟢 ارزان' : '🟢🟢 فرصت بررسی';
+
+// برنامه‌ی ارسال به وقت تهران
+const SLOTS = [
+  { id: 1, t: '08:00', parts: ['prices', 'fair', 'bubbles'] },
+  { id: 2, t: '09:30', parts: ['news'] },
+  { id: 3, t: '10:30', parts: ['ounce'] },
+  { id: 4, t: '12:00', parts: ['stocks'] },
+  { id: 5, t: '13:30', parts: ['funds'] },
+  { id: 6, t: '15:30', parts: ['prices', 'bubbles', 'rank'] },
+  { id: 7, t: '17:30', parts: ['news'] },
+  { id: 8, t: '19:30', parts: ['ounce', 'rank'] },
+  { id: 9, t: '21:30', parts: ['prices', 'fair', 'bubbles', 'stocks'] },
+];
+function tehranNow(d = new Date()) {
+  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
+  return { h: +p.find(x => x.type === 'hour').value % 24, m: +p.find(x => x.type === 'minute').value };
+}
+function nearestSlot(d = new Date(), tol = 50) {
+  const n = tehranNow(d), mins = n.h * 60 + n.m; let best = null;
+  SLOTS.forEach(s => { const [h, m] = s.t.split(':').map(Number), diff = Math.abs(h * 60 + m - mins); if (diff <= tol && (!best || diff < best.diff)) best = { s, diff }; });
+  return best && best.s;
+}
+function header(title) {
+  const when = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  return '📡 <b>رادار | ' + esc(title) + '</b>\n<i>' + esc(when) + '</i>\n';
+}
+const footer = () => '\n<i>خروجی مدل رادار است؛ توصیه‌ی مالی نیست.</i>' + (process.env.SITE_URL ? '\n' + esc(process.env.SITE_URL) : '');
+
+async function getCtx(need) {
+  const c = {};
+  const prices = await fetchPrices(); c.prices = prices; c.snap = buildSnapshot(prices);
+  if (need.has('news')) c.news = await economyNews().catch(() => []);
+  if (need.has('ounce')) c.forecasts = await ounceForecasts().catch(() => []);
+  if (need.has('stocks') || need.has('funds') || need.has('rank')) { try { c.mkt = await tse.marketData(); } catch (e) { c.mktErr = String(e.message || e); } }
+  return c;
+}
+const S = {
+  prices(c) {
+    const it = c.prices.items, L = [];
+    if (it.usd) L.push(pad('دلار آزاد', 16) + fa(it.usd.price) + ' ت');
+    if (it.gold18) L.push(pad('طلای ۱۸ عیار', 16) + fa(it.gold18.price) + ' ت');
+    if (it.sekee) L.push(pad('سکه امامی', 16) + fa(it.sekee.price) + ' ت');
+    if (it.sekeb) L.push(pad('سکه بهار آزادی', 16) + fa(it.sekeb.price) + ' ت');
+    if (c.prices.ons) L.push(pad('اونس جهانی', 16) + fa(c.prices.ons, 2) + ' $');
+    return L.length ? '💰 <b>قیمت‌های مهم بازار</b>\n' + pre(L) : '';
+  },
+  fair(c) {
+    const m = c.snap.m.usd;
+    return '🧮 <b>ارزش ذاتی دلار</b>\n' + pre([pad('دلار ذاتی', 14) + fa(c.snap.fair) + ' ت', pad('دلار بازار', 14) + fa(m.p) + ' ت', pad('حباب دلار', 14) + sp(m.b)]) +
+      (m.b >= 0.03 ? '\nحباب دلار بالای ۳٪ است؛ خرید دلار جذاب نیست و صندوق درآمد ثابت جای مناسب صبر است.' : '');
+  },
+  bubbles(c) {
+    const L = Object.values(c.snap.m).map(x => pad(x.n, 15) + pad(sp(x.b), 8) + heat(x.b));
+    return '🗺 <b>حباب بازارها</b> (نسبت به دلار ذاتی)\n' + pre(L);
+  },
+  rank(c) {
+    const bd = c.snap.m.usd.b, gold = ['gold18', 'sekeb', 'sekee'].map(k => c.snap.m[k]).filter(Boolean), rows = [];
+    rows.push({ n: 'دلار', s: c.snap.m.usd.s });
+    if (gold.length) rows.push({ n: 'طلا و سکه', s: gold.reduce((a, x) => a + x.s, 0) / gold.length });
+    rows.push({ n: 'صندوق درآمد ثابت', s: bd >= 0.03 ? 0.6 + 0.4 * cl((bd - 0.03) / 0.07, 0, 1) : bd >= 0 ? 0.1 + 0.2 * bd / 0.03 : -0.3 });
+    if (c.mkt) { const a = tse.scoreStocks(c.mkt).map(s => s.score).sort((x, y) => x - y); if (a.length >= 10) rows.push({ n: 'بورس (میانه‌ی سهم‌های پرمعامله)', s: a[Math.floor(a.length / 2)] }); }
+    rows.sort((a, b) => b.s - a.s);
+    return '🏆 <b>اگر امروز پول نقد داشتی، کدام بازار جذاب‌تر بود؟</b>\n' + pre(rows.map((r, i) => fa(i + 1) + '. ' + pad(r.n, 24) + fa(Math.round((cl(r.s) + 1) / 2 * 100)) + ' از ۱۰۰'));
+  },
+  news(c) {
+    if (!c.news || !c.news.length) return '';
+    return '📰 <b>اخبار اقتصادی</b>\n' + c.news.slice(0, 6).map(n => '• <a href="' + esc(n.link) + '">' + esc(n.title) + '</a>' + (n.source ? ' <i>(' + esc(n.source) + ')</i>' : '')).join('\n');
+  },
+  ounce(c) {
+    let t = '🥇 <b>اونس جهانی طلا</b>' + (c.prices.ons ? ': ' + fa(c.prices.ons, 2) + ' دلار' + (c.prices.onsRet && c.prices.onsRet.ret7 != null ? ' (' + (c.prices.onsRet.ret7 > 0 ? '+' : '') + fa(c.prices.onsRet.ret7, 1) + '٪ در ۷ روز)' : '') : '');
+    const f = c.forecasts || [];
+    if (!f.length) return t + '\nپیش‌بینی تازه‌ای از نهادهای معتبر در تیتر خبرها پیدا نشد.';
+    return t + '\n<b>پیش‌بینی نهادها (از تیتر خبرها)</b>\n' + f.slice(0, 5).map(x => '• ' + esc(x.inst.join('، ')) + (x.targets.length ? ' — هدف: ' + fa(Math.max(...x.targets)) + ' دلار' : '') + '\n  <a href="' + esc(x.link) + '">' + esc(x.title) + '</a>' + (x.source ? ' <i>(' + esc(x.source) + ')</i>' : '')).join('\n');
+  },
+  stocks(c) {
+    if (!c.mkt) return '';
+    if (c.mkt.closed) return '📈 <b>سهم‌های ارزنده</b>\nبازار بسته است؛ فهرست در روز معاملاتی بعد ارسال می‌شود.';
+    const l = tse.scoreStocks(c.mkt).filter(s => s.score >= 0.1).slice(0, 8);
+    if (!l.length) return '📈 <b>سهم‌های ارزنده</b>\nامروز سهمی با معیارهای رادار پیدا نشد.';
+    return '📈 <b>سهم‌های ارزنده</b> (P/E نسبت به صنعت + پول حقیقی)\n' + pre([pad('نماد', 9) + pad('P/E', 6) + pad('صنعت P/E', 9) + 'پول حقیقی'].concat(l.map(s => pad(s.s, 9) + pad(fa(s.pe, 1), 6) + pad(fa(s.med, 1), 9) + (s.fl > 0 ? '+' : '') + fa(s.fl, 1) + ' م.ت')));
+  },
+  async funds(c) {
+    if (!c.mkt) return '';
+    const l = (await tse.fixedFunds(c.mkt)).filter(f => f.v >= (c.mkt.closed ? 0 : 0.5) || /ماهور/.test(f.s)).sort((a, b) => b.y.r30 - a.y.r30);
+    if (!l.length) return '';
+    const pin = process.env.PINNED_YIELD ? ' (بازده ثبت‌شده: ' + fa(+process.env.PINNED_YIELD, 1) + '٪)' : '';
+    const top = l.filter(f => !/ماهور/.test(f.s)).slice(0, 5), mh = l.find(f => /ماهور/.test(f.s));
+    const row = f => pad(f.s, 10) + pad(fa(f.y.r30 * 100, 1) + '٪', 8) + pad(fa(f.y.a * 100, 0) + '٪', 8) + (f.b == null ? '—' : sp(f.b));
+    return '🏦 <b>بهترین صندوق‌های درآمد ثابت (بازده ماهانه)</b>\n' + pre([pad('نماد', 10) + pad('۳۰روز', 8) + pad('سالانه', 8) + 'NAV'].concat(top.map(row), mh ? ['— ' + 'ماهور:', row(mh)] : [])) +
+      '\n<i>بازده تقریبی از تغییر قیمت ۳۰ روز است و با بازده رسمی NAV فرق دارد.' + esc(pin) + '</i>';
+  },
+};
+// خروجی: آرایه‌ای از پیام‌ها (هر کدام زیر ۴۰۰۰ نویسه)
+async function buildSlot(slot) {
+  const need = new Set(slot.parts), c = await getCtx(need), blocks = [];
+  for (const p of slot.parts) { try { const t = await S[p](c); if (t) blocks.push(t); } catch (e) { /* بخش ناموفق حذف می‌شود */ } }
+  if (!blocks.length) return [];
+  const msgs = []; let cur = header(titleOf(slot));
+  for (const b of blocks) { if ((cur + '\n' + b).length > 3500) { msgs.push(cur + footer()); cur = header(titleOf(slot)); } cur += '\n' + b + '\n'; }
+  msgs.push(cur + footer());
+  return msgs;
+}
+function titleOf(s) { return ({ 1: 'صبحگاهی', 2: 'اخبار اقتصادی', 3: 'اونس جهانی', 4: 'سهم‌های ارزنده', 5: 'صندوق‌های درآمد ثابت', 6: 'به‌روزرسانی عصر', 7: 'اخبار عصر', 8: 'جمع‌بندی بازارها', 9: 'گزارش پایان روز' })[s.id] || 'گزارش'; }
+async function send(msgs) {
+  const T = process.env.TELEGRAM_BOT_TOKEN, C = process.env.TELEGRAM_CHANNEL;
+  if (!T || !C) throw new Error('TELEGRAM_BOT_TOKEN یا TELEGRAM_CHANNEL تنظیم نشده است');
+  const out = [];
+  for (const text of msgs) {
+    const r = await fetch('https://api.telegram.org/bot' + T + '/sendMessage', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: C, text, parse_mode: 'HTML', disable_web_page_preview: true }) });
+    const j = await r.json().catch(() => ({}));
+    out.push({ ok: !!j.ok, error: j.ok ? undefined : (j.description || ('HTTP ' + r.status)) });
+  }
+  return out;
+}
+module.exports = { SLOTS, nearestSlot, buildSlot, send, tehranNow };

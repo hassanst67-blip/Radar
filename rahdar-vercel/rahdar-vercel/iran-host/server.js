@@ -1,6 +1,6 @@
 // اجرای همین برنامه روی میزبان ایرانی (Node 18 به بالا): node server.js
 const http = require('http'), fs = require('fs'), path = require('path');
-const API = { prices: require('../api/prices.js'), funds: require('../api/funds.js'), stocks: require('../api/stocks.js'), probe: require('../api/probe.js'), register: require('../api/register.js') };
+const API = { prices: require('../api/prices.js'), funds: require('../api/funds.js'), stocks: require('../api/stocks.js'), probe: require('../api/probe.js'), register: require('../api/register.js'), news: require('../api/news.js'), post: require('../api/post.js') };
 const PUB = path.join(__dirname, '..', 'public');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.json': 'application/json' };
 http.createServer((req, res) => {
