@@ -22,26 +22,36 @@ function parseRss(xml) {
     return { title, link: g('link'), source, t: isNaN(t) ? 0 : t };
   }).filter(x => x.title && x.link);
 }
+const HOSTNAME = { 'donya-e-eqtesad.com': 'دنیای اقتصاد', 'ecoiran.com': 'اکوایران', 'www.eghtesadnews.com': 'اقتصادنیوز', 'www.shana.ir': 'شانا', 'feeds.bbci.co.uk': 'بی‌بی‌سی فارسی' };
 async function feed(urls, stats) {
   const out = [];
   await Promise.all(urls.map(async u => {
     const host = (u.match(/\/\/([^/]+)/) || [])[1] || u;
-    try { const items = parseRss(await getText(u)); out.push(...items); if (stats) stats[host] = (stats[host] || 0) + items.length; }
-    catch (e) { if (stats) stats[host] = (stats[host] || 0) + ' ✗ ' + (e.message || e); }
+    try {
+      const items = parseRss(await getText(u)).map(x => Object.assign(x, { host, source: x.source || HOSTNAME[host] || '' }));
+      out.push(...items); if (stats) stats[host] = (stats[host] || 0) + items.length;
+    } catch (e) { if (stats) stats[host] = (stats[host] || 0) + ' ✗ ' + (e.message || e); }
   }));
   return out;
 }
-const uniq = a => { const s = new Set(); return a.filter(x => { const k = x.title.slice(0, 60); if (s.has(k)) return false; s.add(k); return true; }); };
+const norm = t => t.replace(/[+\-–—:؛،,.!؟?«»"'()\[\]]/g, ' ').replace(/\s+/g, ' ').replace(/ ?فیلم| ?عکس| ?ویدئو/g, '').trim().slice(0, 28);
+const uniq = a => { const s = new Set(); return a.filter(x => { const k = norm(x.title); if (s.has(k)) return false; s.add(k); return true; }); };
 
 // اخبار اقتصادی روز: منابع فارسی اقتصادی (در صورت دسترسی) + Google News فارسی + کمی جهانی
 const FA_FEEDS = ['https://donya-e-eqtesad.com/feeds/', 'https://ecoiran.com/feeds/', 'https://www.eghtesadnews.com/feeds/', 'https://www.shana.ir/rss', 'https://feeds.bbci.co.uk/persian/rss.xml'];
-const ECO = /اقتصاد|دلار|طلا|سکه|بورس|تورم|بانک|ارز|نفت|قیمت|صادرات|واردات|بازار|مالیات|یارانه|سهام|صندوق|بودجه|بنزین|مسکن/;
+const ECO = /اقتصاد|دلار|طلا|سکه|بورس|تورم|بانک|ارز|نفت|قیمت|صادرات|واردات|مالیات|یارانه|سهام|صندوق|بودجه|بنزین|مسکن|نرخ|تجارت|سرمایه|اونس|صنعت/;
+const STRONG = /دلار|طلا|سکه|بورس|تورم|نرخ|نفت|اونس|ارز|بانک مرکزی|بودجه|مالیات|یارانه|صندوق|سهام|بنزین|مسکن|قیمت/;
+const NEG = /آتش\s*سوزی|حادثه|تصادف|فوتبال|والیبال|سینما|فیلم|زلزله|دستگیر|قتل|هواشناسی|سیل|بازیگر|کنسرت/;
 async function economyNews(limit = 8, stats) {
   const g = ['اقتصاد ایران', 'قیمت دلار و طلا', 'بورس تهران'].map(x => FA[0](x)).concat([EN[0]('gold price OR Federal Reserve OR oil price')]);
   const all = await feed(FA_FEEDS.concat(g), stats);
   const items = uniq(all.filter(x => x.t > Date.now() - 48 * 3600e3).sort((a, b) => b.t - a.t));
   const isFa = x => /[\u0600-\u06FF]/.test(x.title);
-  const fa = items.filter(x => isFa(x) && ECO.test(x.title)).slice(0, limit - 2), en = items.filter(x => !isFa(x)).slice(0, 2);
+  const rank = x => (STRONG.test(x.title) ? 2 : 1);
+  const cand = items.filter(x => isFa(x) && ECO.test(x.title) && !NEG.test(x.title)).sort((a, b) => rank(b) - rank(a) || b.t - a.t);
+  const per = {}, fa = [];
+  for (const x of cand) { per[x.host] = (per[x.host] || 0) + 1; if (per[x.host] <= 3 && fa.length < limit - 2) fa.push(x); }
+  const en = items.filter(x => !isFa(x)).slice(0, 2);
   return fa.concat(en).sort((a, b) => b.t - a.t);
 }
 

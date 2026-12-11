@@ -42,8 +42,10 @@ function nearestSlot(d = new Date(), tol = 50) {
   return best && best.s;
 }
 function header(title) {
-  const when = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { timeZone: 'Asia/Tehran', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
-  return RLM + '📡 <b>رادار | ' + esc(title) + '</b>\n' + RLM + '<i>' + esc(when) + '</i>\n';
+  const d = new Date(), tz = { timeZone: 'Asia/Tehran' };
+  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', Object.assign({ year: 'numeric', month: '2-digit', day: '2-digit' }, tz)).format(d);
+  const time = new Intl.DateTimeFormat('fa-IR', Object.assign({ hour: '2-digit', minute: '2-digit', hour12: false }, tz)).format(d);
+  return RLM + '📡 <b>رادار | ' + esc(title) + '</b>\n' + RLM + '<i>' + esc(date) + ' — ساعت ' + esc(time) + '</i>\n';
 }
 const footer = () => '\n' + RLM + '<i>خروجی مدل رادار است؛ توصیه‌ی مالی نیست.</i>' + (process.env.SITE_URL ? '\n' + esc(process.env.SITE_URL) : '');
 
