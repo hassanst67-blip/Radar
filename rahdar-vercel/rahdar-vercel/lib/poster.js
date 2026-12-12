@@ -87,13 +87,13 @@ const S = {
   },
   news(c) {
     if (!c.news || !c.news.length) return '';
-    return RLM + '📰 <b>اخبار اقتصادی</b>\n' + c.news.slice(0, 6).map(n => RLM + '• <a href="' + esc(n.link) + '">' + esc(n.title) + '</a>' + (n.source ? ' <i>(' + esc(n.source) + ')</i>' : '')).join('\n');
+    return RLM + '📰 <b>اخبار اقتصادی</b>\n' + c.news.slice(0, 6).map(n => RLM + '• ' + (/[\u0600-\u06FF]/.test(n.title) ? '' : '🌐 ') + '<a href="' + esc(n.link) + '">' + esc(n.title.length > 150 ? n.title.slice(0, 147) + '…' : n.title) + '</a>' + (n.source ? ' <i>(' + esc(n.source) + ')</i>' : '')).join('\n');
   },
   ounce(c) {
     let t = RLM + '🥇 <b>اونس جهانی طلا</b>' + (c.prices.ons ? ': ' + fa(c.prices.ons, 2) + ' دلار' + (c.prices.onsRet && c.prices.onsRet.ret7 != null ? ' (' + (c.prices.onsRet.ret7 > 0 ? '+' : '') + fa(c.prices.onsRet.ret7, 1) + '٪ در ۷ روز)' : '') : '');
     const f = c.forecasts || [];
     if (!f.length) return t + '\n' + RLM + 'پیش‌بینی تازه‌ای از نهادهای معتبر در تیتر خبرها پیدا نشد.';
-    return t + '\n' + RLM + '<b>پیش‌بینی نهادها (از تیتر خبرها)</b>\n' + f.slice(0, 5).map(x => RLM + '• <b>' + esc(x.inst.join('، ')) + '</b>' + (x.targets.length ? ' — هدف: ' + fa(Math.max(...x.targets)) + ' دلار' : '') + '\n<a href="' + esc(x.link) + '">' + esc(x.title) + '</a>' + (x.source ? ' <i>(' + esc(x.source) + ')</i>' : '')).join('\n');
+    return t + '\n' + RLM + '<b>پیش‌بینی نهادها (از تیتر خبرها)</b>\n' + f.slice(0, 5).map(x => RLM + '• <b>' + esc(x.inst.join('، ')) + '</b>' + (x.targets.length ? ' — هدف: ' + fa(Math.max(...x.targets)) + ' دلار' : '') + '\n<a href="' + esc(x.link) + '">' + esc(x.title.length > 150 ? x.title.slice(0, 147) + '…' : x.title) + '</a>' + (x.source ? ' <i>(' + esc(x.source) + ')</i>' : '')).join('\n');
   },
   stocks(c) {
     if (!c.mkt) return '';
@@ -119,8 +119,12 @@ async function buildSlot(slot) {
   const need = new Set(slot.parts), c = await getCtx(need), blocks = [];
   for (const p of slot.parts) { try { const t = await S[p](c); if (t) blocks.push(t); } catch (e) { /* بخش ناموفق حذف می‌شود */ } }
   if (!blocks.length) return [];
-  const msgs = []; let cur = header(titleOf(slot));
-  for (const b of blocks) { if ((cur + '\n' + b).length > 3500) { msgs.push(cur + footer()); cur = header(titleOf(slot)); } cur += '\n' + b + '\n'; }
+  const msgs = [], vis = t => t.replace(/<[^>]+>/g, '').length;
+  let cur = header(titleOf(slot)), has = false;
+  for (const b of blocks) {
+    if (has && vis(cur + '\n' + b + footer()) > 3800) { msgs.push(cur + footer()); cur = header(titleOf(slot)); has = false; }
+    cur += '\n' + b + '\n'; has = true;
+  }
   msgs.push(cur + footer());
   return msgs;
 }

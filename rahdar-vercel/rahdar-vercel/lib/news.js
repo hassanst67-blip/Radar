@@ -15,7 +15,7 @@ const dec = s => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').re
 function parseRss(xml) {
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => {
     const b = m[1], g = tag => { const x = b.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>')); return x ? dec(x[1]) : ''; };
-    let title = g('title'), source = g('source');
+    let title = g('title').replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim(), source = g('source');
     if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
     else { const i = title.lastIndexOf(' - '); if (!source && i > 0) { source = title.slice(i + 3); title = title.slice(0, i); } }
     const t = Date.parse(g('pubDate'));
