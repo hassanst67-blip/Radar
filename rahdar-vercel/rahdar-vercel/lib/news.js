@@ -42,6 +42,12 @@ const FA_FEEDS = ['https://donya-e-eqtesad.com/feeds/', 'https://ecoiran.com/fee
 const ECO = /اقتصاد|دلار|طلا|سکه|بورس|تورم|بانک|ارز|نفت|قیمت|صادرات|واردات|مالیات|یارانه|سهام|صندوق|بودجه|بنزین|مسکن|نرخ|تجارت|سرمایه|اونس|صنعت/;
 const STRONG = /دلار|طلا|سکه|بورس|تورم|نرخ|نفت|اونس|ارز|بانک مرکزی|بودجه|مالیات|یارانه|صندوق|سهام|بنزین|مسکن|قیمت/;
 const NEG = /آتش\s*سوزی|حادثه|تصادف|فوتبال|والیبال|سینما|فیلم|زلزله|دستگیر|قتل|هواشناسی|سیل|بازیگر|کنسرت/;
+const TOPICS = [
+  ['gold', /(قیمت|نرخ)\s*(طلا|سکه|نیم\s*سکه|ربع\s*سکه|طلای)|طلا.*سکه|سکه.*طلا|طلافروش/], ['usd', /(قیمت|نرخ)\s*(دلار|ارز|یورو)|دلار امروز|بازار ارز/],
+  ['crypto', /بیت\s*کوین|ارز\s*دیجیتال|اتریوم|رمز\s*ارز|تتر/], ['bourse', /بورس|شاخص\s*کل|فرابورس/], ['oil', /نفت|برنت|اوپک/],
+  ['inflation', /تورم/], ['budget', /بودجه/], ['bank', /بانک/], ['car', /خودرو/], ['housing', /مسکن|اجاره/],
+];
+const topicOf = x => { if (!/[\u0600-\u06FF]/.test(x.title)) return /gold/i.test(x.title) ? 'gold-en' : /oil|crude/i.test(x.title) ? 'oil-en' : 'en:' + norm(x.title); const t = TOPICS.find(r => r[1].test(x.title)); return t ? t[0] : 'x:' + norm(x.title); };
 async function economyNews(limit = 8, stats) {
   const g = ['اقتصاد ایران', 'قیمت دلار و طلا', 'بورس تهران'].map(x => FA[0](x)).concat([EN[0]('gold price OR Federal Reserve OR oil price')]);
   const all = await feed(FA_FEEDS.concat(g), stats);
@@ -49,9 +55,13 @@ async function economyNews(limit = 8, stats) {
   const isFa = x => /[\u0600-\u06FF]/.test(x.title);
   const rank = x => (STRONG.test(x.title) ? 2 : 1);
   const cand = items.filter(x => isFa(x) && ECO.test(x.title) && !NEG.test(x.title)).sort((a, b) => rank(b) - rank(a) || b.t - a.t);
-  const per = {}, fa = [];
-  for (const x of cand) { per[x.host] = (per[x.host] || 0) + 1; if (per[x.host] <= 3 && fa.length < limit - 2) fa.push(x); }
-  const en = items.filter(x => !isFa(x)).slice(0, 2);
+  const seen = new Set(), per = {}, fa = [];
+  for (const x of cand) {
+    const tp = topicOf(x); if (seen.has(tp)) continue;       // از هر موضوع فقط یک خبر
+    per[x.host] = (per[x.host] || 0) + 1; if (per[x.host] > 3) continue;
+    seen.add(tp); if (fa.length < limit - 2) fa.push(x);
+  }
+  const en = []; for (const x of items.filter(x => !isFa(x))) { const tp = topicOf(x); if (!seen.has(tp) && en.length < 2) { seen.add(tp); en.push(x); } }
   return fa.concat(en).sort((a, b) => b.t - a.t);
 }
 
@@ -66,4 +76,20 @@ async function ounceForecasts(limit = 6) {
     return Object.assign(x, { inst, targets: nums });
   }).filter(x => x.inst.length && (x.targets.length || /forecast|target|outlook|predict|expect|see|raise|lift|hike|cut/i.test(x.title))).slice(0, limit);
 }
-module.exports = { economyNews, ounceForecasts, parseRss };
+const fnum = n => Number(n).toLocaleString('fa-IR');
+const fyear = y => String(y).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+function describeForecast(x) {
+  const t = x.title, inst = x.inst.join(' و '), yrs = t.match(/\b20[2-3]\d\b/g) || [], year = yrs.length ? yrs[yrs.length - 1] : null;
+  const pcts = [...t.matchAll(/(\d{1,2}(?:\.\d+)?)\s?(?:%|percent)/gi)].map(m => m[1]);
+  const down = /\b(cuts?|lowers?|trims?|slash(es)?|downgrad\w*)\b/i.test(t), up = /\b(raises?|lifts?|hikes?|boosts?|upgrad\w*)\b/i.test(t);
+  const when = year ? ' برای ' + fyear(year) : '';
+  if (x.targets.length) {
+    const tg = Math.max(...x.targets), ch = down ? ' (کاهش نسبت به پیش‌بینی قبلی' + (pcts[0] ? ' حدود ' + fnum(pcts[0]) + '٪' : '') + ')' : up ? ' (افزایش نسبت به پیش‌بینی قبلی' + (pcts[0] ? ' حدود ' + fnum(pcts[0]) + '٪' : '') + ')' : '';
+    return inst + ': هدف قیمت طلا' + when + ' ' + fnum(tg) + ' دلار هر اونس' + ch + '.';
+  }
+  if (pcts.length >= 2 && /upside|rise|rall|gain/i.test(t) && /correction|drop|fall|declin|decreas/i.test(t)) return inst + ': سناریوی صعود حدود ' + fnum(pcts[0]) + '٪ و ریسک افت حدود ' + fnum(pcts[1]) + '٪ برای طلا' + (year ? ' در ' + fyear(year) : '') + '؛ عدد هدف مشخصی در تیتر نیامده.';
+  if (pcts.length && /upside|rise|rall|gain/i.test(t)) return inst + ': سناریوی صعود حدود ' + fnum(pcts[0]) + '٪ برای طلا' + (year ? ' در ' + fyear(year) : '') + '.';
+  if (pcts.length && /drop|correction|fall|declin/i.test(t)) return inst + ': احتمال افت حدود ' + fnum(pcts[0]) + '٪ برای طلا' + (year ? ' در ' + fyear(year) : '') + '.';
+  return null;
+}
+module.exports = { economyNews, ounceForecasts, parseRss, describeForecast };

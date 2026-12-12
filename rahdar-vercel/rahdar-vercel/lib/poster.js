@@ -3,6 +3,8 @@ const { fetchPrices } = require('../api/prices.js');
 const { buildSnapshot } = require('../api/snapshot.js');
 const { economyNews, ounceForecasts } = require('./news.js');
 const tse = require('./tsetmc.js');
+const { describeForecast } = require('./news.js');
+const { summarize } = require('./llm.js');
 
 const cl = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 const fa = (x, d = 0) => isFinite(x) ? Number(x).toLocaleString('fa-IR', { maximumFractionDigits: d }) : '—';
@@ -47,13 +49,20 @@ function header(title) {
   const time = new Intl.DateTimeFormat('fa-IR', Object.assign({ hour: '2-digit', minute: '2-digit', hour12: false }, tz)).format(d);
   return RLM + '📡 <b>رادار | ' + esc(title) + '</b>\n' + RLM + '<i>' + esc(date) + ' — ساعت ' + esc(time) + '</i>\n';
 }
-const footer = () => '\n' + RLM + '<i>خروجی مدل رادار است؛ توصیه‌ی مالی نیست.</i>' + (process.env.SITE_URL ? '\n' + esc(process.env.SITE_URL) : '');
+const footer = () => (process.env.DISCLAIMER ? '\n' + RLM + '<i>' + esc(process.env.DISCLAIMER) + '</i>' : '') + (process.env.SITE_URL ? '\n' + esc(process.env.SITE_URL) : '');
 
 async function getCtx(need) {
   const c = {};
   const prices = await fetchPrices(); c.prices = prices; c.snap = buildSnapshot(prices);
-  if (need.has('news')) c.news = await economyNews().catch(() => []);
-  if (need.has('ounce')) c.forecasts = await ounceForecasts().catch(() => []);
+  if (need.has('news')) {
+    c.news = (await economyNews().catch(() => [])).slice(0, 6);
+    const g = await summarize(c.news, 'news'); if (g) c.news.forEach((n, i) => { if (g[i]) n.gist = g[i]; });
+  }
+  if (need.has('ounce')) {
+    c.forecasts = (await ounceForecasts().catch(() => [])).slice(0, 5);
+    const g = await summarize(c.forecasts, 'forecast');
+    c.forecasts.forEach((f, i) => { f.gist = (g && g[i]) || describeForecast(f); });
+  }
   if (need.has('stocks') || need.has('funds') || need.has('rank')) { try { c.mkt = await tse.marketData(); } catch (e) { c.mktErr = String(e.message || e); } }
   return c;
 }
@@ -86,14 +95,20 @@ const S = {
     return RLM + '🏆 <b>اگر امروز پول نقد داشتی، کدام بازار جذاب‌تر بود؟</b>\n' + tbl(['', ''], rows.map((r, i) => [fa(i + 1) + '. ' + r.n, fa(Math.round((cl(r.s) + 1) / 2 * 100)) + ' از ۱۰۰']), [26, 10]);
   },
   news(c) {
-    if (!c.news || !c.news.length) return '';
-    return RLM + '📰 <b>اخبار اقتصادی</b>\n' + c.news.slice(0, 6).map(n => RLM + '• ' + (/[\u0600-\u06FF]/.test(n.title) ? '' : '🌐 ') + '<a href="' + esc(n.link) + '">' + esc(n.title.length > 150 ? n.title.slice(0, 147) + '…' : n.title) + '</a>' + (n.source ? ' <i>(' + esc(n.source) + ')</i>' : '')).join('\n');
+    const l = (c.news || []).filter(n => /[\u0600-\u06FF]/.test(n.title) || n.gist);
+    if (!l.length) return '';
+    const cut = t => t.length > 150 ? t.slice(0, 147) + '…' : t;
+    return RLM + '📰 <b>اخبار اقتصادی</b>\n' + l.map(n => {
+      const src = n.source ? ' <i>(' + esc(n.source) + ')</i>' : '';
+      return RLM + '• <a href="' + esc(n.link) + '">' + esc(cut(/[\u0600-\u06FF]/.test(n.title) ? n.title : (n.gist ? n.gist.split(/[.؛]/)[0] : n.title))) + '</a>' + src + (n.gist && /[\u0600-\u06FF]/.test(n.title) ? '\n' + RLM + esc(n.gist) : '');
+    }).join('\n\n');
   },
   ounce(c) {
     let t = RLM + '🥇 <b>اونس جهانی طلا</b>' + (c.prices.ons ? ': ' + fa(c.prices.ons, 2) + ' دلار' + (c.prices.onsRet && c.prices.onsRet.ret7 != null ? ' (' + (c.prices.onsRet.ret7 > 0 ? '+' : '') + fa(c.prices.onsRet.ret7, 1) + '٪ در ۷ روز)' : '') : '');
     const f = c.forecasts || [];
-    if (!f.length) return t + '\n' + RLM + 'پیش‌بینی تازه‌ای از نهادهای معتبر در تیتر خبرها پیدا نشد.';
-    return t + '\n' + RLM + '<b>پیش‌بینی نهادها (از تیتر خبرها)</b>\n' + f.slice(0, 5).map(x => RLM + '• <b>' + esc(x.inst.join('، ')) + '</b>' + (x.targets.length ? ' — هدف: ' + fa(Math.max(...x.targets)) + ' دلار' : '') + '\n<a href="' + esc(x.link) + '">' + esc(x.title.length > 150 ? x.title.slice(0, 147) + '…' : x.title) + '</a>' + (x.source ? ' <i>(' + esc(x.source) + ')</i>' : '')).join('\n');
+    if (!f.length) return t + '\n' + RLM + 'پیش‌بینی تازه‌ای از نهادهای معتبر پیدا نشد.';
+    return t + '\n' + RLM + '<b>پیش‌بینی نهادها</b>\n' + f.slice(0, 5).map(x => RLM + '• ' + (x.gist ? esc(x.gist) : '<b>' + esc(x.inst.join('، ')) + '</b>: پیش‌بینی/چشم‌انداز تازه برای طلا (جزئیات عددی در تیتر نیامده)') +
+      '\n' + RLM + '<a href="' + esc(x.link) + '">منبع' + (x.source ? ': ' + esc(x.source) : '') + '</a>').join('\n\n');
   },
   stocks(c) {
     if (!c.mkt) return '';
