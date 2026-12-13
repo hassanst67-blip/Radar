@@ -100,7 +100,7 @@ const S = {
     const cut = t => t.length > 150 ? t.slice(0, 147) + '…' : t;
     return RLM + '📰 <b>اخبار اقتصادی</b>\n' + l.map(n => {
       const src = n.source ? ' <i>(' + esc(n.source) + ')</i>' : '';
-      return RLM + '• <a href="' + esc(n.link) + '">' + esc(cut(/[\u0600-\u06FF]/.test(n.title) ? n.title : (n.gist ? n.gist.split(/[.؛]/)[0] : n.title))) + '</a>' + src + (n.gist && /[\u0600-\u06FF]/.test(n.title) ? '\n' + RLM + esc(n.gist) : '');
+      return RLM + '• <a href="' + esc(n.link) + '">' + esc(cut(/[\u0600-\u06FF]/.test(n.title) ? n.title : (n.gist ? n.gist.split(/[.؛]/)[0] : n.title))) + '</a>' + src + (/[\u0600-\u06FF]/.test(n.title) && (n.gist || n.desc) ? '\n' + RLM + esc(n.gist || n.desc) : '');
     }).join('\n\n');
   },
   ounce(c) {

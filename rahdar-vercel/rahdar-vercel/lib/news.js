@@ -12,6 +12,18 @@ async function getText(url) {
   } finally { clearTimeout(t); }
 }
 const dec = s => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').replace(/<[^>]+>/g, '').trim();
+// مقدمه‌ی خبر از توضیح RSS: تمیز، بدون تکرار تیتر، حداکثر دو جمله (~۲۲۰ نویسه)
+function lead(raw, title) {
+  let d = String(raw || '').replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/\s+/g, ' ').trim();
+  if (!d || /news\.google\.com|^https?:/.test(d)) return '';
+  const t0 = title.replace(/\s+/g, ' ').slice(0, 25);
+  if (t0 && d.startsWith(t0)) d = d.slice(title.length).replace(/^[\s:؛،\-–—.]+/, '');
+  d = d.replace(/(ادامه(\s*مطلب)?|بیشتر بخوانید|مشاهده\s*کامل|\.\.\.|…)\s*$/g, '').trim();
+  if (d.length < 40) return '';
+  if (d.length <= 220) return d;
+  const cut = d.slice(0, 220), i = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('؟'), cut.lastIndexOf('!'), cut.lastIndexOf('؛'));
+  return (i > 80 ? cut.slice(0, i + 1) : cut.replace(/\s\S*$/, '') + '…');
+}
 function parseRss(xml) {
   return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(m => {
     const b = m[1], g = tag => { const x = b.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>')); return x ? dec(x[1]) : ''; };
@@ -19,7 +31,7 @@ function parseRss(xml) {
     if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
     else { const i = title.lastIndexOf(' - '); if (!source && i > 0) { source = title.slice(i + 3); title = title.slice(0, i); } }
     const t = Date.parse(g('pubDate'));
-    return { title, link: g('link'), source, t: isNaN(t) ? 0 : t };
+    return { title, link: g('link'), source, t: isNaN(t) ? 0 : t, desc: lead(g('description'), title) };
   }).filter(x => x.title && x.link);
 }
 const HOSTNAME = { 'donya-e-eqtesad.com': 'دنیای اقتصاد', 'ecoiran.com': 'اکوایران', 'www.eghtesadnews.com': 'اقتصادنیوز', 'www.shana.ir': 'شانا', 'feeds.bbci.co.uk': 'بی‌بی‌سی فارسی' };
@@ -28,7 +40,7 @@ async function feed(urls, stats) {
   await Promise.all(urls.map(async u => {
     const host = (u.match(/\/\/([^/]+)/) || [])[1] || u;
     try {
-      const items = parseRss(await getText(u)).map(x => Object.assign(x, { host, source: x.source || HOSTNAME[host] || '' }));
+      const items = parseRss(await getText(u)).map(x => Object.assign(x, { host, source: x.source || HOSTNAME[host] || '', desc: HOSTNAME[host] ? x.desc : '' }));
       out.push(...items); if (stats) stats[host] = (stats[host] || 0) + items.length;
     } catch (e) { if (stats) stats[host] = (stats[host] || 0) + ' ✗ ' + (e.message || e); }
   }));
