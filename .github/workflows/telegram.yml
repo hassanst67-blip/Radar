@@ -1,0 +1,19 @@
+name: telegram-posts
+on:
+  schedule:
+    - cron: '30 4 * * *'
+    - cron: '0 6 * * *'
+    - cron: '0 7 * * *'
+    - cron: '30 8 * * *'
+    - cron: '0 10 * * *'
+    - cron: '0 12 * * *'
+    - cron: '0 14 * * *'
+    - cron: '0 16 * * *'
+    - cron: '0 18 * * *'
+  workflow_dispatch: {}
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    steps:
+      - name: call radar
+        run: curl -fsS -m 120 "${{ secrets.SITE_URL }}/api/post?slot=auto&key=${{ secrets.POST_SECRET }}"
