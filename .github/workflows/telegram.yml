@@ -10,10 +10,14 @@ on:
     - cron: '0 14 * * *'
     - cron: '0 16 * * *'
     - cron: '0 18 * * *'
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'شماره نوبت (1 تا 9) یا auto'
+        default: 'auto'
 jobs:
   post:
     runs-on: ubuntu-latest
     steps:
       - name: call radar
-        run: curl -fsS -m 120 "${{ secrets.SITE_URL }}/api/post?slot=auto&key=${{ secrets.POST_SECRET }}"
+        run: curl -fsS -m 120 "${{ secrets.SITE_URL }}/api/post?slot=${{ github.event.inputs.slot || 'auto' }}&key=${{ secrets.POST_SECRET }}"
