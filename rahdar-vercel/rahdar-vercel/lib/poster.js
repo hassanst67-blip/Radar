@@ -3,12 +3,12 @@ const { fetchPrices } = require('../api/prices.js');
 const { buildSnapshot } = require('../api/snapshot.js');
 const { economyNews, ounceForecasts } = require('./news.js');
 const tse = require('./tsetmc.js');
-const { describeForecast } = require('./news.js');
+const { describeForecast, fyear } = require('./news.js');
 const { summarize } = require('./llm.js');
 
 const cl = (x, a = -1, b = 1) => Math.max(a, Math.min(b, x));
 const fa = (x, d = 0) => isFinite(x) ? Number(x).toLocaleString('fa-IR', { maximumFractionDigits: d }) : '—';
-const sp = x => (x > 0 ? '+' : '') + fa(x * 100, 1) + '٪';
+const sp = x => '\u200E' + (x > 0 ? '+' : x < 0 ? '−' : '') + fa(Math.abs(x) * 100, 1) + '٪\u200E';
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const MONO = process.env.TABLE_STYLE === 'mono';
 const RLM = '\u200F';
@@ -20,7 +20,7 @@ function tbl(head, rows, widths, fmt) {
   const f = fmt || (r => '<b>' + esc(r[0]) + '</b>: ' + esc(r[1]) + (r.length > 2 ? ' — ' + r.slice(2).map(esc).join(' | ') : ''));
   return rows.map(r => RLM + '• ' + f(r)).join('\n');
 }
-const heat = b => b >= 0.15 ? '🔴 گران' : b >= 0.05 ? '🟠 نسبتاً گران' : b > -0.05 ? '⚪ نزدیک منصفانه' : b > -0.15 ? '🟢 ارزان' : '🟢🟢 فرصت بررسی';
+const heat = b => b >= 0.15 ? '🔴 گران' : b >= 0.05 ? '🟠 نسبتاً گران' : b > -0.05 ? '⚪ منصفانه' : b > -0.15 ? '🟢 ارزان' : '🟢🟢 فرصت';
 
 // برنامه‌ی ارسال به وقت تهران
 const SLOTS = [
@@ -38,14 +38,14 @@ function tehranNow(d = new Date()) {
   const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(d);
   return { h: +p.find(x => x.type === 'hour').value % 24, m: +p.find(x => x.type === 'minute').value };
 }
-function nearestSlot(d = new Date(), tol = 50) {
+function nearestSlot(d = new Date(), tol = 30) {
   const n = tehranNow(d), mins = n.h * 60 + n.m; let best = null;
   SLOTS.forEach(s => { const [h, m] = s.t.split(':').map(Number), diff = Math.abs(h * 60 + m - mins); if (diff <= tol && (!best || diff < best.diff)) best = { s, diff }; });
   return best && best.s;
 }
 function header(title) {
   const d = new Date(), tz = { timeZone: 'Asia/Tehran' };
-  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', Object.assign({ year: 'numeric', month: '2-digit', day: '2-digit' }, tz)).format(d);
+  const date = new Intl.DateTimeFormat('fa-IR-u-ca-persian', Object.assign({ day: 'numeric', month: 'long', year: 'numeric' }, tz)).format(d);
   const time = new Intl.DateTimeFormat('fa-IR', Object.assign({ hour: '2-digit', minute: '2-digit', hour12: false }, tz)).format(d);
   return RLM + '📡 <b>رادار | ' + esc(title) + '</b>\n' + RLM + '<i>' + esc(date) + ' — ساعت ' + esc(time) + '</i>\n';
 }
@@ -59,74 +59,92 @@ async function getCtx(need) {
     const g = await summarize(c.news, 'news'); if (g) c.news.forEach((n, i) => { if (g[i]) n.gist = g[i]; });
   }
   if (need.has('ounce')) {
-    c.forecasts = (await ounceForecasts().catch(() => [])).slice(0, 5);
+    const all = (await ounceForecasts(14).catch(() => [])).map(f => Object.assign(f, { gistObj: describeForecast(f) })).filter(f => f.gistObj);
+    const seen = new Set(); c.forecasts = all.filter(f => { if (seen.has(f.gistObj.key)) return false; seen.add(f.gistObj.key); return true; }).slice(0, 5);
     const g = await summarize(c.forecasts, 'forecast');
-    c.forecasts.forEach((f, i) => { f.gist = (g && g[i]) || describeForecast(f); });
+    if (g) c.forecasts.forEach((f, i) => { if (g[i]) f.gistObj = { text: g[i], key: 'llm:' + g[i].slice(0, 40) }; });
   }
   if (need.has('stocks') || need.has('funds') || need.has('rank')) { try { c.mkt = await tse.marketData(); } catch (e) { c.mktErr = String(e.message || e); } }
   return c;
 }
+// عنوان خبر: بدون دنباله‌ی بعد از | و /، بدون «+فیلم»، کوتاه
+const cleanTitle = t => { let x = String(t).split(/\s[|/]\s?|[|/]/)[0].replace(/\s*\+\s*(فیلم|جدول|عکس|ویدئو|ویدیو)\s*/g, ' ').replace(/\s+/g, ' ').trim(); if (x.length > 90) { x = x.slice(0, 90).replace(/\s\S*$/, '') + '…'; } return x; };
+// خط پیش‌بینی اونس از عدد و واژه‌های تیتر (کوتاه)؛ بدون عدد = حذف
+function fcLine(x) {
+  const t = x.title, yrs = t.match(/\b20[2-3]\d\b/g) || [], year = yrs.length ? fyear(yrs[yrs.length - 1]) : null;
+  const pcts = [...t.matchAll(/(\d{1,2}(?:\.\d+)?)\s?(?:%|percent)/gi)].map(m => m[1]);
+  const down = /\b(cuts?|lowers?|trims?|slash(es)?|downgrad\w*)\b/i.test(t), up = /\b(raises?|lifts?|hikes?|boosts?|upgrad\w*)\b/i.test(t), yr = year ? ' — ' + year : '';
+  let text = null;
+  if (x.targets.length) text = fa(Math.max(...x.targets)) + ' دلار' + yr + (down ? ' (کاهش پیش‌بینی)' : up ? ' (افزایش پیش‌بینی)' : '');
+  else if (pcts.length >= 2 && /upside|rise|rall|gain/i.test(t) && /correction|drop|fall|declin/i.test(t)) text = 'سناریوی صعود ' + fa(pcts[0]) + '٪ / ریسک افت ' + fa(pcts[1]) + '٪' + yr;
+  else if (pcts.length && /upside|rise|rall|gain/i.test(t)) text = 'سناریوی صعود ' + fa(pcts[0]) + '٪' + yr;
+  else if (pcts.length && /drop|correction|fall|declin/i.test(t)) text = 'ریسک افت ' + fa(pcts[0]) + '٪' + yr;
+  if (!text || x.inst.length > 2) return null;
+  return { key: x.inst.join('+') + '|' + text, name: x.inst.join(' و '), text, link: x.link };
+}
 const S = {
   prices(c) {
-    const it = c.prices.items, R = [];
+    const it = c.prices.items, R = [], m = c.snap.m.usd;
     if (it.usd) R.push(['دلار آزاد', fa(it.usd.price) + ' ت']);
     if (it.gold18) R.push(['طلای ۱۸ عیار', fa(it.gold18.price) + ' ت']);
     if (it.sekee) R.push(['سکه امامی', fa(it.sekee.price) + ' ت']);
     if (it.sekeb) R.push(['سکه بهار آزادی', fa(it.sekeb.price) + ' ت']);
     if (c.prices.ons) R.push(['اونس جهانی', fa(c.prices.ons, 2) + ' دلار']);
-    return R.length ? RLM + '💰 <b>قیمت‌های مهم بازار</b>\n' + tbl(['بازار', 'قیمت'], R, [16, 22]) : '';
-  },
-  fair(c) {
-    const m = c.snap.m.usd;
-    return RLM + '🧮 <b>ارزش ذاتی دلار</b>\n' + tbl(['', ''], [['دلار ذاتی', fa(c.snap.fair) + ' ت'], ['دلار بازار', fa(m.p) + ' ت'], ['حباب دلار', sp(m.b)]], [14, 20]) +
+    if (!R.length) return '';
+    return RLM + '💰 <b>قیمت‌های مهم بازار</b>\n' + tbl(['بازار', 'قیمت'], R, [16, 22]) + '\n' + RLM + '🧮 دلار ذاتی: <b>' + fa(c.snap.fair) + ' ت</b> — حباب دلار ' + sp(m.b) +
       (m.b >= 0.03 ? '\n' + RLM + 'حباب دلار بالای ۳٪ است؛ خرید دلار جذاب نیست و صندوق درآمد ثابت جای مناسب صبر است.' : '');
   },
+  fair() { return ''; },   // ارزش ذاتی دلار حالا داخل بلوک قیمت‌هاست
   bubbles(c) {
     const R = Object.values(c.snap.m).map(x => [x.n, sp(x.b), heat(x.b)]);
-    return RLM + '🗺 <b>حباب بازارها</b> (نسبت به دلار ذاتی)\n' + tbl(['بازار', 'حباب', 'وضعیت'], R, [15, 8, 18]);
+    return RLM + '🗺 <b>حباب بازارها</b> <i>(نسبت به دلار ذاتی)</i>\n' + tbl(['بازار', 'حباب', 'وضعیت'], R, [15, 8, 18]);
   },
   rank(c) {
     const bd = c.snap.m.usd.b, gold = ['gold18', 'sekeb', 'sekee'].map(k => c.snap.m[k]).filter(Boolean), rows = [];
     rows.push({ n: 'دلار', s: c.snap.m.usd.s });
     if (gold.length) rows.push({ n: 'طلا و سکه', s: gold.reduce((a, x) => a + x.s, 0) / gold.length });
     rows.push({ n: 'صندوق درآمد ثابت', s: bd >= 0.03 ? 0.6 + 0.4 * cl((bd - 0.03) / 0.07, 0, 1) : bd >= 0 ? 0.1 + 0.2 * bd / 0.03 : -0.3 });
-    if (c.mkt) { const a = tse.scoreStocks(c.mkt).map(s => s.score).sort((x, y) => x - y); if (a.length >= 10) rows.push({ n: 'بورس (میانه‌ی سهم‌های پرمعامله)', s: a[Math.floor(a.length / 2)] }); }
+    if (c.mkt) { const a = tse.scoreStocks(c.mkt).map(s => s.score).sort((x, y) => x - y); if (a.length >= 10) rows.push({ n: 'بورس', s: a[Math.floor(a.length / 2)] }); }
     rows.sort((a, b) => b.s - a.s);
-    return RLM + '🏆 <b>اگر امروز پول نقد داشتی، کدام بازار جذاب‌تر بود؟</b>\n' + tbl(['', ''], rows.map((r, i) => [fa(i + 1) + '. ' + r.n, fa(Math.round((cl(r.s) + 1) / 2 * 100)) + ' از ۱۰۰']), [26, 10]);
+    return RLM + '🏆 <b>اگر امروز پول نقد داشتی، کدام بازار جذاب‌تر بود؟</b>\n' + tbl(['', ''], rows.map((r, i) => [fa(i + 1) + '. ' + r.n, fa(Math.round((cl(r.s) + 1) / 2 * 100)) + ' از ۱۰۰']), [20, 10]);
   },
   news(c) {
-    const l = (c.news || []).filter(n => /[\u0600-\u06FF]/.test(n.title) || n.gist);
+    const l = (c.news || []).filter(n => /[\u0600-\u06FF]/.test(n.title) || n.gist).slice(0, 5);
     if (!l.length) return '';
-    const cut = t => t.length > 150 ? t.slice(0, 147) + '…' : t;
+    const lead = process.env.NEWS_LEAD === '1';
     return RLM + '📰 <b>اخبار اقتصادی</b>\n' + l.map(n => {
-      const src = n.source ? ' <i>(' + esc(n.source) + ')</i>' : '';
-      return RLM + '• <a href="' + esc(n.link) + '">' + esc(cut(/[\u0600-\u06FF]/.test(n.title) ? n.title : (n.gist ? n.gist.split(/[.؛]/)[0] : n.title))) + '</a>' + src + (/[\u0600-\u06FF]/.test(n.title) && (n.gist || n.desc) ? '\n' + RLM + esc(n.gist || n.desc) : '');
-    }).join('\n\n');
+      const fa_ = /[\u0600-\u06FF]/.test(n.title), head = fa_ ? cleanTitle(n.title) : (n.gist ? cleanTitle(n.gist.split(/[.؛]/)[0]) : n.title);
+      const g = n.gist || (lead && fa_ ? n.desc : '');
+      return RLM + '🔹 <a href="' + esc(n.link) + '">' + esc(head) + '</a>' + (n.source ? ' <i>— ' + esc(n.source) + '</i>' : '') + (g ? '\n' + RLM + esc(g.length > 110 ? g.slice(0, 107) + '…' : g) : '');
+    }).join('\n');
   },
   ounce(c) {
-    let t = RLM + '🥇 <b>اونس جهانی طلا</b>' + (c.prices.ons ? ': ' + fa(c.prices.ons, 2) + ' دلار' + (c.prices.onsRet && c.prices.onsRet.ret7 != null ? ' (' + (c.prices.onsRet.ret7 > 0 ? '+' : '') + fa(c.prices.onsRet.ret7, 1) + '٪ در ۷ روز)' : '') : '');
-    const f = c.forecasts || [];
-    if (!f.length) return t + '\n' + RLM + 'پیش‌بینی تازه‌ای از نهادهای معتبر پیدا نشد.';
-    return t + '\n' + RLM + '<b>پیش‌بینی نهادها</b>\n' + f.slice(0, 5).map(x => RLM + '• ' + (x.gist ? esc(x.gist) : '<b>' + esc(x.inst.join('، ')) + '</b>: پیش‌بینی/چشم‌انداز تازه برای طلا (جزئیات عددی در تیتر نیامده)') +
-      '\n' + RLM + '<a href="' + esc(x.link) + '">منبع' + (x.source ? ': ' + esc(x.source) : '') + '</a>').join('\n\n');
+    const r7 = c.prices.onsRet && c.prices.onsRet.ret7;
+    const t = RLM + '🥇 <b>اونس جهانی طلا: ' + fa(c.prices.ons, 2) + ' دلار</b>' + (r7 != null ? ' <i>(' + sp(r7 / 100) + ' در ۷ روز)</i>' : '');
+    const seen = new Set(), L = [];
+    (c.forecasts || []).forEach(f => {
+      const x = f.llm && f.gist ? { key: f.link, name: f.inst.join(' و '), text: f.gist, link: f.link } : fcLine(f);
+      if (x && !seen.has(x.key) && L.length < 4) { seen.add(x.key); L.push(x); }
+    });
+    if (!L.length) return t + '\n' + RLM + 'پیش‌بینی تازه‌ای با عدد مشخص از نهادها پیدا نشد.';
+    return t + '\n\n' + RLM + '🏦 <b>پیش‌بینی نهادها</b>\n' + L.map(x => RLM + '🔹 <a href="' + esc(x.link) + '">' + esc(x.name) + '</a>: ' + esc(x.text)).join('\n');
   },
   stocks(c) {
     if (!c.mkt) return '';
     if (c.mkt.closed) return RLM + '📈 <b>سهم‌های ارزنده</b>\nبازار بسته است؛ فهرست در روز معاملاتی بعد ارسال می‌شود.';
     const l = tse.scoreStocks(c.mkt).filter(s => s.score >= 0.1).slice(0, 8);
     if (!l.length) return RLM + '📈 <b>سهم‌های ارزنده</b>\nامروز سهمی با معیارهای رادار پیدا نشد.';
-    const R = l.map(s => [s.s, 'P/E ' + fa(s.pe, 1) + ' (صنعت ' + fa(s.med, 1) + ')', 'پول حقیقی ' + (s.fl > 0 ? '+' : '') + fa(s.fl, 1) + ' م.ت']);
-    return RLM + '📈 <b>سهم‌های ارزنده</b> (P/E نسبت به صنعت + پول حقیقی)\n' + tbl(['نماد', 'P/E', 'پول حقیقی'], R, [9, 22, 16]);
+    return RLM + '📈 <b>سهم‌های ارزنده</b> <i>(P/E پایین‌تر از صنعت + ورود پول حقیقی)</i>\n' + l.map(s => RLM + '🔹 <b>' + esc(s.s) + '</b> — P/E ' + fa(s.pe, 1) + ' (صنعت ' + fa(s.med, 0) + ') 💰' + (s.fl > 0 ? '+' : '') + fa(s.fl, 1)).join('\n') + '\n' + RLM + '<i>💰 = ورود پول حقیقی امروز (میلیارد تومان)</i>';
   },
   async funds(c) {
     if (!c.mkt) return '';
     const l = (await tse.fixedFunds(c.mkt)).filter(f => f.v >= (c.mkt.closed ? 0 : 0.5) || /ماهور/.test(f.s)).sort((a, b) => b.y.r30 - a.y.r30);
     if (!l.length) return '';
-    const pin = process.env.PINNED_YIELD ? ' (بازده ثبت‌شده: ' + fa(+process.env.PINNED_YIELD, 1) + '٪)' : '';
     const top = l.filter(f => !/ماهور/.test(f.s)).slice(0, 5), mh = l.find(f => /ماهور/.test(f.s));
-    const row = f => [f.s, 'ماهانه ' + fa(f.y.r30 * 100, 1) + '٪', 'سالانه ≈ ' + fa(f.y.a * 100, 0) + '٪', 'NAV ' + (f.b == null ? '—' : sp(f.b))];
-    return RLM + '🏦 <b>بهترین صندوق‌های درآمد ثابت (بازده ماهانه)</b>\n' + tbl(['نماد', 'ماهانه', 'سالانه', 'NAV'], top.map(row).concat(mh ? [[mh.s + ' 📌'].concat(row(mh).slice(1))] : []), [10, 14, 14, 12]) +
-      '\n' + RLM + '<i>بازده تقریبی از تغییر قیمت ۳۰ روز است و با بازده رسمی NAV فرق دارد.' + esc(pin) + '</i>';
+    const row = (f, pin) => RLM + '🔹 <b>' + esc(f.s) + '</b>' + (pin ? ' 📌' : '') + ' — ' + fa(f.y.r30 * 100, 1) + '٪ ماهانه (≈ ' + fa(f.y.a * 100, 0) + '٪ سالانه)';
+    const pinTxt = process.env.PINNED_YIELD ? '\n' + RLM + '📌 ماهور: بازده ثبت‌شده ' + fa(+process.env.PINNED_YIELD, 1) + '٪ سالانه' : '';
+    return RLM + '🏦 <b>بهترین صندوق‌های درآمد ثابت</b>\n' + top.map(f => row(f)).concat(mh ? [row(mh, true)] : []).join('\n') + pinTxt +
+      '\n' + RLM + '<i>بازده تقریبی از تغییر قیمت ۳۰ روز اخیر؛ با بازده رسمی NAV فرق دارد.</i>';
   },
 };
 // خروجی: آرایه‌ای از پیام‌ها (هر کدام زیر ۴۰۰۰ نویسه)

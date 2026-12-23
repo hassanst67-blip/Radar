@@ -1,20 +1,41 @@
 # این فایل را در مخزن با مسیر دقیق  .github/workflows/telegram.yml  بسازید (راهنما در README)
 name: telegram-posts
 on:
-  schedule:            # ساعت‌ها UTC هستند؛ تهران = UTC + ۳:۳۰
-    - cron: '30 4 * * *'   # 08:00
-    - cron: '0 6 * * *'    # 09:30
-    - cron: '0 7 * * *'    # 10:30
-    - cron: '30 8 * * *'   # 12:00
-    - cron: '0 10 * * *'   # 13:30
-    - cron: '0 12 * * *'   # 15:30
-    - cron: '0 14 * * *'   # 17:30
-    - cron: '0 16 * * *'   # 19:30
-    - cron: '0 18 * * *'   # 21:30
-  workflow_dispatch: {}
+  schedule:            # ساعت‌ها UTC هستند؛ تهران = UTC + ۳:۳۰ (دقیقه‌ها عمداً ۷ و ۳۷ است تا از شلوغ‌ترین لحظه‌ها دور باشد)
+    - cron: '37 4 * * *'   # 08:07 تهران  (نوبت 1)
+    - cron: '7 6 * * *'    # 09:37 (نوبت 2)
+    - cron: '7 7 * * *'    # 10:37 (نوبت 3)
+    - cron: '37 8 * * *'   # 12:07 (نوبت 4)
+    - cron: '7 10 * * *'   # 13:37 (نوبت 5)
+    - cron: '7 12 * * *'   # 15:37 (نوبت 6)
+    - cron: '7 14 * * *'   # 17:37 (نوبت 7)
+    - cron: '7 16 * * *'   # 19:37 (نوبت 8)
+    - cron: '7 18 * * *'   # 21:37 (نوبت 9)
+  workflow_dispatch:
+    inputs:
+      slot:
+        description: 'شماره نوبت (1 تا 9) یا auto'
+        default: 'auto'
 jobs:
   post:
     runs-on: ubuntu-latest
     steps:
+      - name: pick slot
+        id: s
+        run: |
+          case "${{ github.event.schedule }}" in
+            '37 4 * * *') S=1;;
+            '7 6 * * *') S=2;;
+            '7 7 * * *') S=3;;
+            '37 8 * * *') S=4;;
+            '7 10 * * *') S=5;;
+            '7 12 * * *') S=6;;
+            '7 14 * * *') S=7;;
+            '7 16 * * *') S=8;;
+            '7 18 * * *') S=9;;
+            *) S="${{ github.event.inputs.slot || 'auto' }}";;
+          esac
+          echo "slot=$S" >> "$GITHUB_OUTPUT"
+          echo "نوبت انتخاب‌شده: $S"
       - name: call radar
-        run: curl -fsS -m 120 "${{ secrets.SITE_URL }}/api/post?slot=auto&key=${{ secrets.POST_SECRET }}"
+        run: curl -fsS -m 120 "${{ secrets.SITE_URL }}/api/post?slot=${{ steps.s.outputs.slot }}&key=${{ secrets.POST_SECRET }}"

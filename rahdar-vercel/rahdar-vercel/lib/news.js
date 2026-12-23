@@ -94,14 +94,13 @@ function describeForecast(x) {
   const t = x.title, inst = x.inst.join(' و '), yrs = t.match(/\b20[2-3]\d\b/g) || [], year = yrs.length ? yrs[yrs.length - 1] : null;
   const pcts = [...t.matchAll(/(\d{1,2}(?:\.\d+)?)\s?(?:%|percent)/gi)].map(m => m[1]);
   const down = /\b(cuts?|lowers?|trims?|slash(es)?|downgrad\w*)\b/i.test(t), up = /\b(raises?|lifts?|hikes?|boosts?|upgrad\w*)\b/i.test(t);
-  const when = year ? ' برای ' + fyear(year) : '';
   if (x.targets.length) {
-    const tg = Math.max(...x.targets), ch = down ? ' (کاهش نسبت به پیش‌بینی قبلی' + (pcts[0] ? ' حدود ' + fnum(pcts[0]) + '٪' : '') + ')' : up ? ' (افزایش نسبت به پیش‌بینی قبلی' + (pcts[0] ? ' حدود ' + fnum(pcts[0]) + '٪' : '') + ')' : '';
-    return inst + ': هدف قیمت طلا' + when + ' ' + fnum(tg) + ' دلار هر اونس' + ch + '.';
+    const tg = Math.max(...x.targets), ch = down ? '؛ کاهش پیش‌بینی' + (pcts[0] ? ' ' + fnum(pcts[0]) + '٪' : '') : up ? '؛ افزایش پیش‌بینی' + (pcts[0] ? ' ' + fnum(pcts[0]) + '٪' : '') : '';
+    return { text: inst + ': ' + fnum(tg) + ' دلار' + (year || ch ? ' (' + (year ? 'هدف ' + fyear(year) : '') + ch.replace(/^؛ /, year ? '؛ ' : '') + ')' : ''), key: x.inst.join('+') + ':' + tg + ':' + (year || '') };
   }
-  if (pcts.length >= 2 && /upside|rise|rall|gain/i.test(t) && /correction|drop|fall|declin|decreas/i.test(t)) return inst + ': سناریوی صعود حدود ' + fnum(pcts[0]) + '٪ و ریسک افت حدود ' + fnum(pcts[1]) + '٪ برای طلا' + (year ? ' در ' + fyear(year) : '') + '؛ عدد هدف مشخصی در تیتر نیامده.';
-  if (pcts.length && /upside|rise|rall|gain/i.test(t)) return inst + ': سناریوی صعود حدود ' + fnum(pcts[0]) + '٪ برای طلا' + (year ? ' در ' + fyear(year) : '') + '.';
-  if (pcts.length && /drop|correction|fall|declin/i.test(t)) return inst + ': احتمال افت حدود ' + fnum(pcts[0]) + '٪ برای طلا' + (year ? ' در ' + fyear(year) : '') + '.';
+  if (pcts.length >= 2 && /upside|rise|rall|gain/i.test(t) && /correction|drop|fall|declin|decreas/i.test(t)) return { text: inst + ': سناریوی صعود ' + fnum(pcts[0]) + '٪ یا افت ' + fnum(pcts[1]) + '٪' + (year ? ' (' + fyear(year) + ')' : ''), key: x.inst.join('+') + ':s:' + pcts.join(',') };
+  if (pcts.length && /upside|rise|rall|gain/i.test(t)) return { text: inst + ': سناریوی صعود ' + fnum(pcts[0]) + '٪' + (year ? ' (' + fyear(year) + ')' : ''), key: x.inst.join('+') + ':u:' + pcts[0] };
+  if (pcts.length && /drop|correction|fall|declin/i.test(t)) return { text: inst + ': احتمال افت ' + fnum(pcts[0]) + '٪' + (year ? ' (' + fyear(year) + ')' : ''), key: x.inst.join('+') + ':d:' + pcts[0] };
   return null;
 }
-module.exports = { economyNews, ounceForecasts, parseRss, describeForecast };
+module.exports = { economyNews, ounceForecasts, parseRss, describeForecast, fnum, fyear };
